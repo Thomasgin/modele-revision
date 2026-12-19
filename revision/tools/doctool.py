@@ -7,6 +7,10 @@ Classement (depot/ → sources/)
                                       copie l'original dans sources/<type>/ (jamais d'écrasement), l'archive
                                       dans depot/originaux/, l'inscrit au registre (id, sha256) et l'extrait
                                       types : cours td tp annale corrige consignes article notes manuscrit
+                                      .docx/.pptx/.odt… : convertis en PDF par LibreOffice (sources/convertis/)
+  ./doc maj ALIAS [--titre "…"] [--liee-a ALIAS] [--date AAAA-AAAA]
+                                      corrige une entrée du registre (lien TD → cours, date d'une annale…)
+  ./doc completude                    tout est-il classé, extrait, lié et daté ? (code 1 s'il manque quelque chose)
   ./doc empreintes                    recontrôle le sha256 de chaque original (modifié / absent)
 
 Lecture
@@ -14,7 +18,7 @@ Lecture
   ./doc extract [ALIAS|tout]          texte → sources/txt/<NN_alias>.txt ("=== page N ===" par page)
   ./doc view ALIAS [-p 3-7]           texte des pages demandées (toutes par défaut)
   ./doc grep MOTIF [-i] [--u a,b]     recherche (regex) dans les textes extraits → alias p.N: ligne
-  ./doc page ALIAS N|3-7 [-r 110]     rendu PNG → sources/pages/<NN_alias>_pN.png, à ouvrir avec Read
+  ./doc page ALIAS N|3-7|tout [-r 110]     rendu PNG → sources/pages/<NN_alias>_pN.png, à ouvrir avec Read
                                       (figures, schémas, formules, diapositives qui sont des images)
   ./doc toc ALIAS                     première ligne de chaque page
 
@@ -31,7 +35,9 @@ import importlib.util
 import platform
 import re
 import shutil
+import subprocess
 import sys
+import tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -39,7 +45,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from commun import TYPES, Projet, die, ecrire_texte, lire_texte, sha256, slug  # noqa: E402
 
 MARK = re.compile(r"^=== page (\d+) ===$", re.M)
-EXT_LISIBLES = {".pdf"}                     # V0 : PDF ; .docx/.pptx/images en V1 et V8
+EXT_LISIBLES = {".pdf"}
+EXT_BUREAU = {".docx", ".doc", ".odt", ".pptx", ".ppt", ".odp", ".rtf"}   # convertis en PDF (LibreOffice)
+EXT_IMAGES = {".jpg", ".jpeg", ".png", ".heic", ".tif", ".tiff"}         # numérisation (V8)
 SEUIL_TEXTE = 30                            # en dessous : page considérée « surtout image »
 
 
@@ -56,17 +64,75 @@ def nom(e: dict) -> str:
 
 
 # ----------------------------------------------------------------------------- lecture
+def soffice() -> str | None:
+    return shutil.which("soffice") or shutil.which("libreoffice")
+
+
+def pdf_de(P: Projet, e: dict) -> Path | None:
+    """PDF à lire pour une source : l'original, ou sa conversion (sources/convertis/NN_alias.pdf). None si impossible."""
+    src = P.chemin(e)
+    ext = src.suffix.lower()
+    if ext in EXT_LISIBLES:
+        return src
+    if ext not in EXT_BUREAU:
+        return None
+    out = P.sources / "convertis" / f"{nom(e)}.pdf"
+    if out.exists():
+        return out
+    so = soffice()
+    if not so:
+        return None
+    with tempfile.TemporaryDirectory() as tmp:
+        r = subprocess.run([so, "--headless", "--convert-to", "pdf", "--outdir", tmp, str(src)],
+                           capture_output=True, text=True, timeout=300)
+        produit = Path(tmp) / f"{src.stem}.pdf"
+        if r.returncode != 0 or not produit.exists():
+            print(f"-- {e['alias']}: conversion LibreOffice échouée ({r.stderr.strip()[:200]})", file=sys.stderr)
+            return None
+        out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(produit), out)
+    return out
+
+
+def textes_sans_pdf(src: Path) -> list[str] | None:
+    """Repli sans LibreOffice : texte d'un .docx (une page) ou d'un .pptx (une page par diapositive)."""
+    ext = src.suffix.lower()
+    try:
+        if ext == ".docx":
+            import docx  # type: ignore
+            return ["\n".join(p.text for p in docx.Document(str(src)).paragraphs)]
+        if ext == ".pptx":
+            import pptx  # type: ignore
+            return ["\n".join(sh.text_frame.text for sh in sl.shapes if sh.has_text_frame)
+                    for sl in pptx.Presentation(str(src)).slides]
+    except ImportError:
+        return None
+    return None
+
+
 def npages(P: Projet, e: dict) -> int:
     if e.get("pages"):
         return e["pages"]
-    with pymupdf().open(P.chemin(e)) as doc:
+    with pymupdf().open(pdf_de(P, e)) as doc:
         return doc.page_count
 
 
 def extract(P: Projet, e: dict, quiet: bool = False) -> None:
-    src = P.chemin(e)
-    if src.suffix.lower() not in EXT_LISIBLES:
-        print(f"-- {e['alias']}: extraction de {src.suffix} pas encore prise en charge (prévue en V1/V8)")
+    src = pdf_de(P, e)
+    if src is None:
+        orig = P.chemin(e)
+        textes = textes_sans_pdf(orig)
+        if textes is None:
+            raison = ("numérisation prévue en V8" if orig.suffix.lower() in EXT_IMAGES
+                      else "installer LibreOffice (ou python-docx / python-pptx)")
+            print(f"-- {e['alias']}: pas de texte extrait pour {orig.suffix} ({raison})")
+            return
+        e["sans_rendu"] = True
+        corps = "".join(f"=== page {i} ===\n{t.strip()}\n" for i, t in enumerate(textes, 1))
+        ecrire_texte(P.txt / f"{nom(e)}.txt", corps)
+        e["pages"], e["image_majoritaire"] = len(textes), False
+        if not quiet:
+            print(f"OK {e['alias']}: {len(textes)} page(s), texte seul (sans LibreOffice : pas de rendu des pages)")
         return
     with pymupdf().open(src) as doc:
         textes = [p.get_text("text", sort=True) for p in doc]
@@ -95,7 +161,7 @@ def pages_de(P: Projet, e: dict) -> dict[int, str]:
 
 
 def parse_range(spec: str | None, n: int) -> list[int]:
-    if not spec:
+    if not spec or spec == "tout":
         return list(range(1, n + 1))
     out: list[int] = []
     for part in spec.split(","):
@@ -135,7 +201,7 @@ def cmd_grep(P, a):
     entries = [P.entree(x) for x in a.u.split(",")] if a.u else P.registre
     n = 0
     for e in entries:
-        if Path(e["fichier"]).suffix.lower() not in EXT_LISIBLES:
+        if not (P.txt / f"{nom(e)}.txt").exists():
             continue
         for i, text in pages_de(P, e).items():
             for ln in text.splitlines():
@@ -148,8 +214,11 @@ def cmd_grep(P, a):
 def cmd_page(P, a):
     e = P.entree(a.alias)
     m = pymupdf()
+    src = pdf_de(P, e)
+    if src is None:
+        die(f"pas de rendu possible pour {e['alias']} ({Path(e['fichier']).suffix}) — voir ./doc environnement")
     P.pages.mkdir(parents=True, exist_ok=True)
-    with m.open(P.chemin(e)) as doc:
+    with m.open(src) as doc:
         for k in parse_range(a.n, doc.page_count):
             out = P.pages / f"{nom(e)}_p{k}.png"
             if not out.exists() or a.r != 110:
@@ -174,7 +243,7 @@ def a_classer(P: Projet) -> list[Path]:
 
 def type_propose(p: Path) -> str:
     t = " ".join(x.lower() for x in (*p.parent.parts[-2:], p.stem))
-    if p.suffix.lower() in {".jpg", ".jpeg", ".png", ".heic"}:
+    if p.suffix.lower() in EXT_IMAGES:
         return "manuscrit"
     for motif, typ in ((r"corrig|correction|solution", "corrige"), (r"annale|exam|partiel|\bds\b", "annale"),
                        (r"\btd\b|td[-_ ]?\d", "td"), (r"\btp\b|tp[-_ ]?\d", "tp"),
@@ -201,7 +270,7 @@ def prochain_id(P: Projet, typ: str) -> str:
         if i not in pris:
             return f"{i:02d}"
     die(f"plage d'id {lo:02d}-{hi:02d} pleine pour le type {typ} — passage aux id à trois chiffres "
-        "(./doc renumeroter, prévu en V1)")
+        "(./doc renumeroter, pas encore construit)")
 
 
 def cmd_classer(P, a):
@@ -239,13 +308,16 @@ def cmd_classer(P, a):
         arch = arch.with_name(f"{arch.stem}.{datetime.now():%Y%m%d-%H%M%S}{arch.suffix}")
     arch.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(src), arch)                                # archivage dans depot/originaux/
+    for d in src.parents:                                       # sous-dossiers de depot/ devenus vides
+        if d == P.depot or P.depot not in d.parents or any(d.iterdir()):
+            break
+        d.rmdir()
 
     e = {"id": ident, "alias": alias, "type": a.type, "fichier": dest.relative_to(P.root).as_posix(),
-         "titre": a.titre or src.stem, "liee_a": a.liee_a, "origine": "fourni", "sha256": empreinte,
+         "titre": a.titre or src.stem, "liee_a": a.liee_a, "date": a.date, "origine": "fourni", "sha256": empreinte,
          "pages": None, "image_majoritaire": None, "ajout": datetime.now().strftime("%Y-%m-%d %H:%M")}
     P.registre.append(e)
-    if dest.suffix.lower() in EXT_LISIBLES:
-        extract(P, e, quiet=True)
+    extract(P, e, quiet=True)
     P.sauver_registre()
     print(f"OK {ident} {alias} ({a.type}, {e.get('pages') or '?'} p.) → {e['fichier']}"
           + ("  [surtout des images : lire les rendus PNG]" if e.get("image_majoritaire") else ""))
@@ -270,6 +342,75 @@ def cmd_empreintes(P, a):
     if pb:
         die(f"{pb} original(aux) absent(s) ou modifié(s) depuis leur classement", 1)
     print("Tous les originaux sont intacts.")
+
+
+def cmd_maj(P, a):
+    e = P.entree(a.alias)
+    if a.liee_a:
+        P.entree(a.liee_a)
+    for champ in ("titre", "liee_a", "date"):
+        v = getattr(a, champ)
+        if v is not None:
+            e[champ] = v or None
+    P.sauver_registre()
+    print(f"OK {e['id']} {e['alias']} : titre={e.get('titre')!r} liee_a={e.get('liee_a')} date={e.get('date')}")
+
+
+LIENS = {"td": {"cours"}, "tp": {"cours"}, "corrige": {"td", "tp", "annale"}}
+
+
+def cmd_completude(P, a):
+    """Tout ce qui empêche les agents de travailler sur des sources complètes (CONCEPTION.md §9 étape 4)."""
+    bloquants, avertissements = [], []
+    for f in a_classer(P):
+        if type_propose(f) == "manuscrit":
+            avertissements.append(f"{f.relative_to(P.root).as_posix()} : manuscrit en attente de numérisation (V8)")
+        else:
+            bloquants.append(f"{f.relative_to(P.root).as_posix()} : pas encore classé → ./doc classer")
+    connus = {P.chemin(e).resolve() for e in P.registre}
+    for t in {v["dossier"] for v in TYPES.values()}:
+        d = P.sources / t
+        if d.exists():
+            for f in sorted(d.rglob("*")):
+                if f.is_file() and f.resolve() not in connus and not f.name.startswith("."):
+                    bloquants.append(f"{f.relative_to(P.root).as_posix()} : dans sources/ mais absent du registre")
+    par_alias = {e["alias"]: e for e in P.registre}
+    for e in P.registre:
+        w = f"{e['id']} {e['alias']}"
+        if not P.chemin(e).exists():
+            bloquants.append(f"{w} : fichier original absent ({e['fichier']})")
+            continue
+        if not (P.txt / f"{nom(e)}.txt").exists():
+            bloquants.append(f"{w} : texte non extrait → ./doc extract {e['alias']}")
+        if e.get("sans_rendu"):
+            avertissements.append(f"{w} : texte seul, pages non rendues (installer LibreOffice puis ./doc extract {e['alias']})")
+        if e.get("image_majoritaire") and e.get("pages"):
+            manquantes = [k for k in range(1, e["pages"] + 1) if not (P.pages / f"{nom(e)}_p{k}.png").exists()]
+            if manquantes:
+                avertissements.append(f"{w} : surtout des images, {len(manquantes)} page(s) non rendue(s) → ./doc page {e['alias']} tout")
+        attendu = LIENS.get(e["type"])
+        if attendu:
+            lien = par_alias.get(e.get("liee_a") or "")
+            if lien is None:
+                bloquants.append(f"{w} : {e['type']} sans source liée ({'/'.join(sorted(attendu))}) → ./doc maj {e['alias']} --liee-a ALIAS")
+            elif lien["type"] not in attendu:
+                bloquants.append(f"{w} : liée à {lien['alias']} ({lien['type']}), attendu {'/'.join(sorted(attendu))}")
+        if e["type"] == "annale" and not e.get("date"):
+            bloquants.append(f"{w} : annale sans date → ./doc maj {e['alias']} --date 2025-2026")
+    if not P.registre:
+        bloquants.append("registre vide : aucune source classée")
+    for x in bloquants:
+        print("✗", x)
+    for x in avertissements:
+        print("!", x)
+    types = {}
+    for e in P.registre:
+        types[e["type"]] = types.get(e["type"], 0) + 1
+    print(f"{len(P.registre)} source(s) ({', '.join(f'{k} {v}' for k, v in sorted(types.items()))}) — "
+          f"{len(bloquants)} problème(s), {len(avertissements)} avertissement(s)")
+    if bloquants:
+        sys.exit(1)
+    print("Sources complètes.")
 
 
 # ----------------------------------------------------------------------------- environnement
@@ -318,8 +459,11 @@ def main():
     sp.add_parser("inventaire").set_defaults(f=cmd_inventaire)
     s = sp.add_parser("classer"); s.add_argument("fichier"); s.add_argument("--type", required=True)
     s.add_argument("--alias"); s.add_argument("--titre"); s.add_argument("--liee-a", dest="liee_a")
-    s.set_defaults(f=cmd_classer)
+    s.add_argument("--date", help="année ou date (annales)"); s.set_defaults(f=cmd_classer)
     sp.add_parser("empreintes").set_defaults(f=cmd_empreintes)
+    sp.add_parser("completude").set_defaults(f=cmd_completude)
+    s = sp.add_parser("maj"); s.add_argument("alias"); s.add_argument("--titre"); s.add_argument("--liee-a", dest="liee_a")
+    s.add_argument("--date"); s.set_defaults(f=cmd_maj)
     s = sp.add_parser("extract"); s.add_argument("alias", nargs="?"); s.set_defaults(f=cmd_extract)
     s = sp.add_parser("view"); s.add_argument("alias"); s.add_argument("-p", "--pages"); s.set_defaults(f=cmd_view)
     s = sp.add_parser("grep"); s.add_argument("motif"); s.add_argument("-i", action="store_true"); s.add_argument("--u")

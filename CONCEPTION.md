@@ -1,6 +1,6 @@
 # Modèle de révision — document de conception
 
-> Version 0.3 · 2026-12-19 · statut : **V0 construite et testée** (plugin installé dans `essais/v0`, `./doc`, `./suivi`, `/revision:aide`, 5 tests automatiques) ; prochaine étape : V1
+> Version 0.4 · 2026-12-19 · statut : **V1 construite et testée** (`/revision:demarrer`, `/revision:ajouter`, `nouveau_projet.py`, `./doc completude`, modules `sources` et `calcul-sympy`, `claude_md.py`, 10 tests automatiques ; essai de bout en bout dans `essais/v1`) ; prochaine étape : V2
 > Changements depuis la 0.1 : plugin renommé `revision` ; permissions limitées aux originaux (§4.1) ; plages d'`id` rééquilibrées (§4.3) ; Markdown par défaut, PDF à la demande ; diaporama de l'oral intégré ; dépôt versionné avec git ; étapes de construction rendues indépendantes (§11) ; skill d'aide `/revision:aide` (§6.5) ; compatibilité Windows et question du système dans `/revision:demarrer` (§3.4, §9), Windows reporté en V7 ; numérisation des manuscrits passée en dernière version (V8) ; projet d'essai choisi (§12).
 > Origine : l'environnement « info Quantique » (`~/ING3/info Quantique`), généralisé à toute matière et tout type d'examen.
 > Forme retenue : un **plugin Claude Code** (le moteur) + un **dossier par matière** (les données).
@@ -590,7 +590,7 @@ domaine/
 | Étape | Contenu | Critère de fin |
 |---|---|---|
 | V0 ✅ | `git init` du dépôt, `.gitignore` ; squelette du plugin et de la place de marché ; `doctool.py` (dont `classer`, empreintes sha256) et `suivi.py` généralisés ; `methode.md` ; gabarits ; `/revision:aide` et `aide.py` (l'aide grandit ensuite avec chaque version) | Plugin installé dans un projet de test, `./doc` et `./suivi` fonctionnent (outils en Python avec PyMuPDF et Pillow, sans programme Linux appelé), `/revision:aide` liste les commandes existantes et `aide.py --verifier` passe, premier commit étiqueté `v0.1.0` |
-| V1 | `/revision:demarrer`, `/revision:ajouter`, registre, permissions (§4.1), contrôle de complétude, modules `calcul-sympy` et `sources` | Un projet créé de bout en bout à partir d'un `depot/` ; un `Write` sur un original est refusé |
+| V1 ✅ | `/revision:demarrer`, `/revision:ajouter`, registre, permissions (§4.1), contrôle de complétude, modules `calcul-sympy` et `sources` | Un projet créé de bout en bout à partir d'un `depot/` ; un `Write` sur un original est refusé |
 | V2 | Agents de production + `/revision:cours`, `/revision:corriger` ; latexeur + `fidelite.py` + `/revision:pdf` | Une fiche et un corrigé produits et relus en Markdown ; l'un des deux compilé en PDF à la demande, fidélité contrôlée |
 | V3 | Skills d'apprentissage reprises (`td`, `exercice`, `explique`, `interro`, `qcm`, `repetition`, `bilan`) | Une séance de chaque, enregistrée par `./suivi` |
 | V4 | Examen : `analyste-examen`, `/revision:analyser`, `/revision:annale`, `cours-maker`, `/revision:question-cours`, `/revision:plan` | Un examen blanc corrigé selon le barème |
@@ -605,6 +605,16 @@ Chaque étape se teste sur un **petit projet d'essai** (une matière courte, que
 
 **Pourquoi la numérisation en dernier** : c'est la partie la plus incertaine (lecture de l'écriture par le modèle) et la seule qui demande des documents que le projet d'essai n'a pas encore. Le reste du modèle n'en dépend pas : tant qu'elle n'existe pas, les manuscrits déposés restent dans `depot/` et sont signalés (règle des étapes pas encore construites, ci-dessus).
 Le projet `~/ING3/info Quantique` **n'est pas modifié** : il sert de référence de comparaison (V6).
+**Constats de V1** (intégrés au code) :
+- **Avant `/revision:demarrer`** : `python3 ~/modele-revision/nouveau_projet.py DOSSIER --depuis DOCUMENTS` crée le dossier, copie les documents dans `depot/` (sous-dossiers conservés : `cours/`, `td/`… aident à proposer le type) et active le plugin pour ce seul dossier. On ouvre ensuite Claude dans DOSSIER.
+- **Permissions** : l'installateur **fusionne** les règles `Edit(...)` du modèle dans `.claude/settings.json` (créé par l'activation du plugin) sans toucher au reste. Une règle `Edit(...)` refusée bloque aussi l'outil `Write` sur le même chemin (vérifié en V1), d'où le critère de fin tenu sans règle `Write(...)`.
+- **`./doc completude`** : non classé, présent dans `sources/` mais absent du registre, texte non extrait, TD/TP sans cours lié, corrigé sans énoncé, annale sans date ; code 1 tant qu'il reste un problème. Les corrections se font par `./doc maj ALIAS --liee-a … --date … --titre …`.
+- **Documents de bureau** (`.docx`, `.pptx`, `.odt`…) : convertis en PDF par LibreOffice dans `sources/convertis/` (texte + rendu des pages) ; sans LibreOffice, repli texte seul par python-docx / python-pptx.
+- **Modules de domaine** : `installer.py . --domaine sources,calcul-sympy` copie chaque module dans `domaine/` (une section par module dans `conventions.md` et `grille.md`, `lib/` et `exemples/` sans écraser) et installe ses dépendances dans le venv.
+- **CLAUDE.md** : `claude_md.py` régénère les parties entre `<!-- auto:… -->` (titre, objectifs, examen, sources, agents) et conserve tout le reste, dont *Décisions de l'utilisateur*.
+- **Session non interactive** : sans question possible, `/revision:demarrer` prend les propositions par défaut et les note « à confirmer » dans CLAUDE.md.
+- `./doc renumeroter` (passage à trois chiffres) n'est pas construit : aucune plage n'est près d'être pleine ; à faire quand le besoin apparaît.
+
 Le dépôt est versionné avec git : un commit par étape, une étiquette par version (`v0.1.0` pour V0…), la version de `plugin.json` alignée sur l'étiquette.
 
 ---

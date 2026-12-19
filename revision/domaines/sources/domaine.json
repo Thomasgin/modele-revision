@@ -1,0 +1,7 @@
+{
+ "nom": "sources",
+ "description": "Vérification par la source : chaque affirmation est rattachée à une page (alias p.N), contrôlée sur le rendu de la page.",
+ "verification": ["source"],
+ "dependances": [],
+ "pour": "droit, gestion, histoire, biologie, langues, culture générale, et toute partie non calculable d'une matière"
+}

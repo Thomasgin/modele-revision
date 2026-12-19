@@ -1,0 +1,7 @@
+{
+ "nom": "calcul-sympy",
+ "description": "Vérification par le calcul : chaque résultat est recalculé par un script sympy/numpy qui se termine par des assert.",
+ "verification": ["script"],
+ "dependances": ["sympy", "numpy"],
+ "pour": "mathématiques, physique, signal, probabilités, statistiques, finance, optimisation (calculs à la main)"
+}

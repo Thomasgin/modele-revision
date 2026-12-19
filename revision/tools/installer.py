@@ -2,25 +2,29 @@
 """installer — prépare un dossier de projet de révision : arborescence, projet.json, permissions,
 scripts d'appel ./doc et ./suivi (+ .cmd pour Windows), venv et dépendances.
 
-  python3 installer.py DOSSIER [--systeme linux|windows] [--matiere "…"] [--sans-venv]
+  python3 installer.py DOSSIER [--systeme linux|windows] [--matiere "…"] [--domaine sources,calcul-sympy] [--sans-venv]
 
-Utilisé par /revision:demarrer (V1). Ne remplace jamais un fichier existant, sauf les scripts d'appel
-(qui ne contiennent que le chemin du plugin). Sans effet sur depot/ et sources/ s'ils existent.
+Utilisé par /revision:demarrer et /revision:bilan. Peut être relancé sans risque : il ne remplace jamais un fichier
+existant, sauf les scripts d'appel (qui ne contiennent que le chemin du plugin) ; il ajoute les règles de permission
+manquantes à .claude/settings.json sans toucher aux autres réglages ; il ne touche pas à depot/ ni à sources/.
+--domaine copie les modules de vérification (revision/domaines/<nom>/) dans domaine/ et installe leurs dépendances.
 """
 from __future__ import annotations
 
 import argparse
 import platform
+import shutil
 import stat
 import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from commun import PLUGIN, TYPES, ecrire_texte, jload, jsave, lire_texte  # noqa: E402
+from commun import PLUGIN, TYPES, die, ecrire_texte, jload, jsave, lire_texte  # noqa: E402
 
 MODELES = PLUGIN / "modeles"
-DEPENDANCES = ["pymupdf", "pillow", "pytest"]
+DEPENDANCES = ["pymupdf", "pillow", "pytest", "python-docx", "python-pptx"]
+DOMAINES = PLUGIN / "domaines"
 DOSSIERS = ["depot/originaux", "sources/txt", "sources/pages", "domaine", "fiches", "corriges", "qcm",
             "exercices", "questions-cours", "oral", "scripts", "journal/audits", "journal/corrections",
             "journal/revues", "journal/analyses"] + [f"sources/{t['dossier']}" for t in TYPES.values()]
@@ -56,12 +60,69 @@ def ecrire_scripts(root: Path) -> None:
             f.write(CMD.format(nom=nom, outil=outil, plugin=str(PLUGIN).replace("/", "\\")))
 
 
-def creer_venv(root: Path) -> None:
+def creer_venv(root: Path, extra: list[str]) -> None:
     venv = root / "venv"
     if not venv.exists():
         subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
     py = venv / ("Scripts/python.exe" if platform.system() == "Windows" else "bin/python")
-    subprocess.run([str(py), "-m", "pip", "install", "-q", "--disable-pip-version-check", *DEPENDANCES], check=True)
+    subprocess.run([str(py), "-m", "pip", "install", "-q", "--disable-pip-version-check", *DEPENDANCES, *extra], check=True)
+
+
+def fusionner_permissions(root: Path) -> int:
+    """Ajoute les règles deny du modèle à .claude/settings.json (créé au besoin), sans retirer quoi que ce soit."""
+    f = root / ".claude" / "settings.json"
+    cfg = jload(f, {})
+    deny = cfg.setdefault("permissions", {}).setdefault("deny", [])
+    ajout = [r for r in jload(MODELES / "settings.json", {})["permissions"]["deny"] if r not in deny]
+    deny.extend(ajout)
+    jsave(f, cfg)
+    return len(ajout)
+
+
+def installer_domaines(root: Path, noms: list[str]) -> list[str]:
+    """Copie chaque module dans domaine/ et renvoie leurs dépendances Python.
+    Fichiers simples (domaine.json, etiquettes.txt) : créés s'ils manquent. conventions.md, grille.md : une section par module.
+    lib/ et exemples/ : copiés sans écraser."""
+    dom = root / "domaine"
+    dom.mkdir(exist_ok=True)
+    f = dom / "domaine.json"
+    cfg = jload(f, {"modules": [], "verification": [], "dependances": []})
+    for n in noms:
+        src = DOMAINES / n
+        if not (src / "domaine.json").exists():
+            die(f"module de domaine inconnu {n!r} — disponibles : {', '.join(sorted(p.name for p in DOMAINES.iterdir() if p.is_dir()))}")
+        m = jload(src / "domaine.json", {})
+        if n not in cfg["modules"]:
+            cfg["modules"].append(n)
+        for k in ("verification", "dependances"):
+            for v in m.get(k, []):
+                if v not in cfg[k]:
+                    cfg[k].append(v)
+        if m.get("types_qcm"):
+            cfg["types_qcm"] = sorted(set(cfg.get("types_qcm", [])) | set(m["types_qcm"]))
+        for nomf in ("conventions.md", "grille.md"):
+            if (src / nomf).exists():
+                cible = dom / nomf
+                texte = lire_texte(cible) if cible.exists() else ""
+                marque = f"<!-- module:{n} -->"
+                if marque not in texte:
+                    ecrire_texte(cible, (texte.rstrip() + "\n\n" if texte else "") + f"{marque}\n{lire_texte(src / nomf).strip()}\n")
+        for sous in ("lib", "exemples"):
+            if (src / sous).exists():
+                for x in (src / sous).rglob("*"):
+                    if x.is_file() and "__pycache__" not in x.parts:
+                        cible = dom / sous / x.relative_to(src / sous)
+                        if not cible.exists():
+                            cible.parent.mkdir(parents=True, exist_ok=True)
+                            shutil.copy2(x, cible)
+    if not (dom / "etiquettes.txt").exists():
+        ecrire_texte(dom / "etiquettes.txt", "# Étiquettes de notions du projet, une par ligne (validées par l'utilisateur).\n")
+    jsave(f, cfg)
+    pf = root / "projet.json"
+    p = jload(pf, {})
+    p["domaine"] = cfg["modules"]
+    jsave(pf, p)
+    return cfg["dependances"]
 
 
 def main():
@@ -70,6 +131,7 @@ def main():
     ap.add_argument("--systeme", choices=["linux", "windows"],
                     default="windows" if platform.system() == "Windows" else "linux")
     ap.add_argument("--matiere", default="")
+    ap.add_argument("--domaine", default="", help="modules séparés par des virgules")
     ap.add_argument("--sans-venv", action="store_true")
     a = ap.parse_args()
     root = Path(a.dossier).expanduser().resolve()
@@ -83,15 +145,16 @@ def main():
         cfg["matiere"] = a.matiere or cfg.get("matiere", "")
         cfg["systeme"] = a.systeme
         jsave(f, cfg)
-    s = root / ".claude" / "settings.json"
-    if not s.exists():
-        ecrire_texte(s, lire_texte(MODELES / "settings.json"))
+    n = fusionner_permissions(root)
+    if n:
+        print(f"  {n} règle(s) de protection des originaux ajoutée(s) à .claude/settings.json")
     g = root / ".gitignore"
     if not g.exists():
         ecrire_texte(g, "venv/\n__pycache__/\n*.tmp\n")
     ecrire_scripts(root)
+    extra = installer_domaines(root, [x.strip() for x in a.domaine.split(",") if x.strip()]) if a.domaine else []
     if not a.sans_venv:
-        creer_venv(root)
+        creer_venv(root, extra)
     print(f"OK projet prêt : {root}")
     print("  ./doc environnement    pour contrôler l'installation")
 

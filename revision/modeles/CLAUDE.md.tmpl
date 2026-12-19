@@ -1,7 +1,4 @@
-# {{matiere}} — projet de révision
-
-> Projet géré par le plugin `revision` (version {{version}}). Ce fichier est généré par `/revision:demarrer`, puis tenu à jour.
-> En cas de doute : `/revision:aide`, ou `/revision:aide que-faire` pour savoir par où reprendre.
+{{titre}}
 
 ## Objectifs (dans l'ordre)
 
@@ -13,29 +10,29 @@
 
 ## Décisions de l'utilisateur
 
-Une décision notée ici l'emporte sur la méthode générale (`${CLAUDE_PLUGIN_ROOT}/docs/methode.md`).
+Une décision notée ici l'emporte sur la méthode générale (`docs/methode.md` du plugin). Section libre, jamais régénérée.
 
 {{decisions}}
 
 ## Sources
 
-Registre : `sources/registre.json` (`./doc list`). Référence à une source : `alias p.N`.
+Registre : `sources/registre.json` (`./doc list`). Référence à une source : `alias p.N`. Figures et formules : `./doc page ALIAS N`.
 
 {{sources}}
 
 ## Conventions de la matière
 
-Voir `domaine/conventions.md` (les conventions marquées « à valider » ne sont pas encore confirmées).
+Voir `domaine/conventions.md`. Une convention marquée « à valider » n'est pas encore confirmée par l'utilisateur.
 
 ## Étiquettes de notions
 
 Liste fermée dans `domaine/etiquettes.txt` ; une étiquette inconnue est refusée par `./suivi`.
 
-## Agents
+## Agents du plugin
 
 {{agents}}
 
 ## Outils
 
-- `./doc` : sources (classement, extraction, lecture, rendu des pages). `./doc -h`
-- `./suivi` : état, progression, répétition espacée, QCM. `./suivi -h`
+- `./doc` : sources (classement, extraction, lecture, rendu des pages, complétude). `./doc -h`
+- `./suivi` : état, progression, répétition espacée, QCM, étapes en attente. `./suivi -h`
