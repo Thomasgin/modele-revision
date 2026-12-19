@@ -1,0 +1,14 @@
+{
+ "_doc": "États suivis par type de source (CONCEPTION.md §6.4). La première valeur de chaque liste est la valeur par défaut.",
+ "cours": {"fiche": ["absent", "brouillon", "valide"]},
+ "td": {"correction": ["a_faire", "en_cours", "corrige", "bloque"], "autonomie": ["non_fait", "guide", "seul"]},
+ "tp": {"correction": ["a_faire", "en_cours", "corrige", "bloque"], "autonomie": ["non_fait", "guide", "seul"]},
+ "annale": {"correction": ["a_faire", "en_cours", "corrige", "bloque"], "autonomie": ["non_fait", "guide", "seul"]},
+ "manuscrit": {"transcription": ["a_faire", "brouillon", "a_valider", "valide"]},
+ "corrige": {},
+ "consignes": {"preparation": ["a_faire", "en_cours", "pret"]},
+ "article": {},
+ "notes": {},
+ "_evenements": ["qcm", "interro", "td", "exercice", "repetition", "question-cours", "annale", "oral", "examen"],
+ "_types_qcm": ["concept", "definition", "methode", "calcul", "application", "notation", "piege"]
+}

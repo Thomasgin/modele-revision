@@ -1,0 +1,26 @@
+{
+ "_doc": "Commandes prévues par CONCEPTION.md §6, avec leur groupe et la version qui les construit. Une commande construite (skills/<nom>/SKILL.md présent) prend sa description dans son SKILL.md ; celles qui n'existent pas encore sont affichées comme « prévue en Vn ».",
+ "groupes": ["mise en place", "production", "entraînement", "suivi", "aide"],
+ "commandes": {
+  "demarrer":       {"groupe": "mise en place", "version": "V1", "resume": "Crée le projet : questions, arborescence, permissions, classement des documents."},
+  "ajouter":        {"groupe": "mise en place", "version": "V1", "resume": "Ajoute des documents déposés dans depot/ en cours de route."},
+  "plan":           {"groupe": "mise en place", "version": "V4", "resume": "Planning à rebours depuis la date de l'examen."},
+  "analyser":       {"groupe": "mise en place", "version": "V4", "resume": "Analyse des annales et des consignes : format, barème, notions fréquentes."},
+  "numeriser":      {"groupe": "mise en place", "version": "V8", "resume": "Transcription vérifiée des documents manuscrits."},
+  "cours":          {"groupe": "production",    "version": "V2", "resume": "Fiche d'un chapitre + QCM, relus."},
+  "corriger":       {"groupe": "production",    "version": "V2", "resume": "Corrigé caché d'un TD ou d'une annale, vérifié et relu."},
+  "pdf":            {"groupe": "production",    "version": "V2", "resume": "Version PDF d'un document déjà relu, à la demande."},
+  "oral-prep":      {"groupe": "production",    "version": "V5", "resume": "Préparation de l'oral et diaporama."},
+  "td":             {"groupe": "entraînement",  "version": "V3", "resume": "Faire un TD ou une annale question par question, corrigé caché."},
+  "exercice":       {"groupe": "entraînement",  "version": "V3", "resume": "Exercice inédit, solution vérifiée avant de te le poser."},
+  "explique":       {"groupe": "entraînement",  "version": "V3", "resume": "Explication d'une notion, d'une page ou d'un calcul."},
+  "interro":        {"groupe": "entraînement",  "version": "V3", "resume": "Colle : une question à la fois, difficulté adaptée."},
+  "qcm":            {"groupe": "entraînement",  "version": "V3", "resume": "QCM tirés des banques, jamais vus ou ratés d'abord."},
+  "question-cours": {"groupe": "entraînement",  "version": "V4", "resume": "Réponse de cours rédigée, notée selon une grille d'attendus."},
+  "annale":         {"groupe": "entraînement",  "version": "V4", "resume": "Examen blanc en conditions réelles, noté sur 20."},
+  "oral":           {"groupe": "entraînement",  "version": "V5", "resume": "Simulation de jury, chronométrée."},
+  "repetition":     {"groupe": "suivi",         "version": "V3", "resume": "Répétition espacée : ce qui est à revoir aujourd'hui."},
+  "bilan":          {"groupe": "suivi",         "version": "V3", "resume": "Tableau de bord : avancement, scores, J-n, prochaine étape."},
+  "aide":           {"groupe": "aide",          "version": "V0", "resume": "Explique le plugin et propose quoi faire."}
+ }
+}

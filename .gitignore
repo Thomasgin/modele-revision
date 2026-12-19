@@ -1,0 +1,7 @@
+# Documents de l'utilisateur et projets d'essai : jamais versionnés
+/sources/
+/essais/
+__pycache__/
+*.pyc
+venv/
+.pytest_cache/

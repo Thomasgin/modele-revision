@@ -1,0 +1,16 @@
+{
+  "description": "Au démarrage d'une session dans un projet de révision : état court et J-n avant l'examen.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"${CLAUDE_PROJECT_DIR:-.}\" 2>/dev/null && [ -f projet.json ] && [ -x ./suivi ] && ./suivi etat --court; exit 0",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

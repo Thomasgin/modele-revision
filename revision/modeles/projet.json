@@ -1,0 +1,19 @@
+{
+ "matiere": "",
+ "niveau": "",
+ "langue_sortie": "fr",
+ "systeme": "linux",
+ "examen": {
+  "date": null,
+  "epreuves": []
+ },
+ "objectifs": [],
+ "temps_disponible": {
+  "heures_par_semaine": null
+ },
+ "domaine": null,
+ "formules": false,
+ "pdf": false,
+ "ordre": [],
+ "corriges_caches": true
+}

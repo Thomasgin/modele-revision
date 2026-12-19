@@ -1,0 +1,15 @@
+{
+ "permissions": {
+  "deny": [
+   "Edit(sources/cours/**)",
+   "Edit(sources/td/**)",
+   "Edit(sources/tp/**)",
+   "Edit(sources/annales/**)",
+   "Edit(sources/corriges/**)",
+   "Edit(sources/consignes/**)",
+   "Edit(sources/articles/**)",
+   "Edit(sources/notes/**)",
+   "Edit(depot/originaux/**)"
+  ]
+ }
+}

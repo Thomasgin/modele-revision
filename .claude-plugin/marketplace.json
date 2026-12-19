@@ -1,0 +1,14 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "modele-revision",
+  "description": "Place de marché locale du modèle de révision",
+  "owner": { "name": "modele-revision" },
+  "plugins": [
+    {
+      "name": "revision",
+      "description": "Moteur de révision : sources lues fidèlement, contenus produits puis vérifiés, entraînement interactif, répétition espacée.",
+      "source": "./revision",
+      "category": "productivity"
+    }
+  ]
+}
