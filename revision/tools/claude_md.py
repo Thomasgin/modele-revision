@@ -17,6 +17,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from commun import PLUGIN, Projet, ecrire_texte, jload, lire_texte  # noqa: E402
 
+OUTILS = """- `./doc` : sources (classement, extraction, lecture, rendu des pages, complétude). `./doc -h`
+- `./suivi` : état, progression, répétition espacée, QCM, étapes en attente. `./suivi -h`
+- `./verif` : lance les scripts de vérification (`scripts/`), avec le Python du projet. `./verif -h`
+- `./pdf` : PDF à la demande (compilation, contrôle de fidélité au `.md`, aperçu). `./pdf -h`"""
+
 AUTO = re.compile(r"<!-- auto:(\w+) -->\n.*?<!-- /auto:\1 -->", re.S)
 
 
@@ -34,7 +39,9 @@ def table_agents() -> str:
     lignes = []
     for f in sorted((PLUGIN / "agents").glob("*.md")):
         h = entete(lire_texte(f))
-        role = (h.get("description") or "").split(". ")[0]
+        phrases = (h.get("description") or "").split(". ")
+        role = phrases[0] if len(phrases[0]) >= 60 or len(phrases) == 1 else f"{phrases[0]}. {phrases[1]}"
+        role = role.split(" — ")[0].rstrip(".")
         lignes.append(f"| `revision:{h.get('name', f.stem)}` | {h.get('model', '?')} / {h.get('effort', '?')} | {role} |")
     if not lignes:
         return "Aucun agent dans cette version du plugin (les agents de production arrivent en V2)."
@@ -86,6 +93,7 @@ def contenus(P: Projet) -> dict[str, str]:
         "examen": bloc_examen(cfg),
         "sources": table_sources(P),
         "agents": table_agents(),
+        "outils": OUTILS,
     }
 
 
@@ -94,6 +102,11 @@ def rendre(P: Projet) -> str:
     f = P.root / "CLAUDE.md"
     if f.exists():
         texte = lire_texte(f)
+        if "<!-- auto:outils -->" not in texte:          # projets créés avant V2 : section Outils fixe → auto
+            texte, n = re.subn(r"(## Outils\n\n).*?(?=\n## |\Z)", lambda m: m.group(1) + "<!-- auto:outils -->\n\n<!-- /auto:outils -->\n",
+                               texte, count=1, flags=re.S)
+            if not n:
+                texte = texte.rstrip() + "\n\n## Outils\n\n<!-- auto:outils -->\n\n<!-- /auto:outils -->\n"
         return AUTO.sub(lambda m: f"<!-- auto:{m.group(1)} -->\n{c.get(m.group(1), '')}\n<!-- /auto:{m.group(1)} -->"
                         if m.group(1) in c else m.group(0), texte)
     modele = lire_texte(PLUGIN / "modeles" / "CLAUDE.md.tmpl")

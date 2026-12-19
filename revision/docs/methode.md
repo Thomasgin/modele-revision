@@ -24,7 +24,8 @@ Ordre de lecture : `CLAUDE.md` du projet → ce fichier → le format concerné 
 - **Langue** : celle de `langue_sortie` dans `projet.json` (français par défaut), sauf demande explicite pour un document. Un terme technique d'une autre langue garde sa forme d'origine entre parenthèses à sa première occurrence : « front de Pareto (*Pareto front*) ».
 - **Format** : Markdown. C'est la version de référence ; un PDF n'en est qu'une copie, faite à la demande (`/revision:pdf`).
 - Les fichiers dérivés d'une source sont nommés `NN_alias` (`fiches/03_moea.md`, `corriges/20_td-moo-1.md`).
-- Formules : selon `docs/ecrire-maths.md` si `formules: true` dans `projet.json`.
+- Formules : en Unicode, selon `docs/ecrire-maths.md` (jamais de LaTeX dans un `.md`).
+- Scripts de vérification : lancés par `./verif` (Python du venv, `domaine/lib/` importable), jamais par un `python` du système.
 
 ## 4. Vérifier
 

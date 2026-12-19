@@ -1,6 +1,6 @@
 {
  "_doc": "États suivis par type de source (CONCEPTION.md §6.4). La première valeur de chaque liste est la valeur par défaut.",
- "cours": {"fiche": ["absent", "brouillon", "valide"]},
+ "cours": {"fiche": ["absent", "brouillon", "valide"], "qcm": ["absent", "brouillon", "valide"]},
  "td": {"correction": ["a_faire", "en_cours", "corrige", "bloque"], "autonomie": ["non_fait", "guide", "seul"]},
  "tp": {"correction": ["a_faire", "en_cours", "corrige", "bloque"], "autonomie": ["non_fait", "guide", "seul"]},
  "annale": {"correction": ["a_faire", "en_cours", "corrige", "bloque"], "autonomie": ["non_fait", "guide", "seul"]},

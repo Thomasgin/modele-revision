@@ -1,0 +1,35 @@
+% Préambule commun des PDF du plugin revision (LuaLaTeX). Ne pas modifier depuis un projet :
+% une macro manquante se définit dans le .tex, après \input{preambule-revision}.
+% Langue : \def\langueRevision{english} AVANT \input pour un document dans une autre langue (défaut : french).
+\ifdefined\langueRevision\else\def\langueRevision{french}\fi
+\usepackage[a4paper,margin=2.2cm]{geometry}
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{unicode-math}                 % les symboles Unicode (√ ≤ ∈ ∑ → …) s'écrivent tels quels en mode math
+\setmathfont{Latin Modern Math}
+\setmonofont{DejaVu Sans Mono}[Scale=MatchLowercase]   % blocs de calcul : a les symboles ∈ ≤ ∞ → …
+\usepackage[\langueRevision]{babel}
+\usepackage{csquotes}
+\usepackage[locale=FR]{siunitx}
+\usepackage{booktabs,tabularx,longtable,array}
+\usepackage{enumitem}
+\usepackage{fvextra}                      % blocs de code et calculs en texte : \begin{Verbatim}[breaklines]
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+\setlist{nosep,leftmargin=*}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt}
+
+% Encadrés (même contenu que le .md ; seule la présentation change)
+\newtcolorbox{enbref}{colback=blue!4,colframe=blue!45!black,title=En bref,fonttitle=\bfseries,breakable}
+\newtcolorbox{retenir}{colback=green!4,colframe=green!40!black,title=À retenir,fonttitle=\bfseries,breakable}
+\newtcolorbox{piege}{colback=red!4,colframe=red!50!black,title=Pièges,fonttitle=\bfseries,breakable}
+\newtcolorbox{methode}[1][Méthode type]{colback=gray!5,colframe=gray!60!black,title={#1},fonttitle=\bfseries,breakable}
+\newtcolorbox{nonverifie}{colback=orange!6,colframe=orange!60!black,title=Non vérifié,fonttitle=\bfseries,breakable}
+% Question clé repliable dans le .md : la question en gras, la réponse imprimée dessous
+\newenvironment{reponse}[1]{\par\noindent\textbf{#1}\par\nopagebreak\begin{list}{}{\leftmargin=1.2em}\item[]}{\end{list}}
+
+\newcommand{\source}[1]{\textsf{\small[#1]}}          % référence « alias p.N »
+\newcommand{\verif}[1]{\texttt{\small #1}}            % chemin d'un script de vérification
+\newcommand{\resultat}[1]{\textbf{#1}}

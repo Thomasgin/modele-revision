@@ -1,6 +1,6 @@
 # Modèle de révision — document de conception
 
-> Version 0.4 · 2026-12-19 · statut : **V1 construite et testée** (`/revision:demarrer`, `/revision:ajouter`, `nouveau_projet.py`, `./doc completude`, modules `sources` et `calcul-sympy`, `claude_md.py`, 10 tests automatiques ; essai de bout en bout dans `essais/v1`) ; prochaine étape : V2
+> Version 0.5 · 2026-12-19 · statut : **V2 construite et testée** (6 agents de production, `/revision:cours`, `/revision:corriger`, `/revision:pdf`, `./verif`, `./pdf`, 16 tests automatiques ; une fiche, sa banque de QCM, un corrigé et un PDF produits et relus dans `essais/v1`, chaîne complète en 50 min) ; prochaine étape : V3
 > Changements depuis la 0.1 : plugin renommé `revision` ; permissions limitées aux originaux (§4.1) ; plages d'`id` rééquilibrées (§4.3) ; Markdown par défaut, PDF à la demande ; diaporama de l'oral intégré ; dépôt versionné avec git ; étapes de construction rendues indépendantes (§11) ; skill d'aide `/revision:aide` (§6.5) ; compatibilité Windows et question du système dans `/revision:demarrer` (§3.4, §9), Windows reporté en V7 ; numérisation des manuscrits passée en dernière version (V8) ; projet d'essai choisi (§12).
 > Origine : l'environnement « info Quantique » (`~/ING3/info Quantique`), généralisé à toute matière et tout type d'examen.
 > Forme retenue : un **plugin Claude Code** (le moteur) + un **dossier par matière** (les données).
@@ -102,12 +102,13 @@ revision/
     doctool.py                      ./doc  : lecture de toutes les sources (§4)
     suivi.py                        ./suivi : état, progression, répétition espacée, QCM, planning
     numerise.py                     pré-traitement des images de manuscrits (§7)
-    fidelite.py                     contrôle PDF ↔ .md et .pptx ↔ .md
+    verif.py                        ./verif : lance les scripts de vérification (V2)
+    pdf.py                          ./pdf : compilation, fidélité PDF ↔ .md (.pptx ↔ .md en V5), aperçu (V2)
     diaporama.py                    oral/diaporama.md → .pptx (python-pptx)
     agents_table.py                 génère le tableau des agents pour CLAUDE.md
     aide.py                         liste des commandes pour /revision:aide, tirée des SKILL.md ; --verifier
   latex/
-    preambule.tex  compile.py       chaîne PDF commune (latexmk, Linux et Windows)
+    preambule-revision.tex          préambule commun des PDF (LuaLaTeX, unicode-math)
   docs/
     methode.md                      les règles générales (lues par tous les agents)
     ecrire-maths.md                 conventions Unicode (si le projet a des formules)
@@ -591,7 +592,7 @@ domaine/
 |---|---|---|
 | V0 ✅ | `git init` du dépôt, `.gitignore` ; squelette du plugin et de la place de marché ; `doctool.py` (dont `classer`, empreintes sha256) et `suivi.py` généralisés ; `methode.md` ; gabarits ; `/revision:aide` et `aide.py` (l'aide grandit ensuite avec chaque version) | Plugin installé dans un projet de test, `./doc` et `./suivi` fonctionnent (outils en Python avec PyMuPDF et Pillow, sans programme Linux appelé), `/revision:aide` liste les commandes existantes et `aide.py --verifier` passe, premier commit étiqueté `v0.1.0` |
 | V1 ✅ | `/revision:demarrer`, `/revision:ajouter`, registre, permissions (§4.1), contrôle de complétude, modules `calcul-sympy` et `sources` | Un projet créé de bout en bout à partir d'un `depot/` ; un `Write` sur un original est refusé |
-| V2 | Agents de production + `/revision:cours`, `/revision:corriger` ; latexeur + `fidelite.py` + `/revision:pdf` | Une fiche et un corrigé produits et relus en Markdown ; l'un des deux compilé en PDF à la demande, fidélité contrôlée |
+| V2 ✅ | Agents de production + `/revision:cours`, `/revision:corriger` ; latexeur + `fidelite.py` + `/revision:pdf` | Une fiche et un corrigé produits et relus en Markdown ; l'un des deux compilé en PDF à la demande, fidélité contrôlée |
 | V3 | Skills d'apprentissage reprises (`td`, `exercice`, `explique`, `interro`, `qcm`, `repetition`, `bilan`) | Une séance de chaque, enregistrée par `./suivi` |
 | V4 | Examen : `analyste-examen`, `/revision:analyser`, `/revision:annale`, `cours-maker`, `/revision:question-cours`, `/revision:plan` | Un examen blanc corrigé selon le barème |
 | V5 | Oral : `oral-maker`, `diaporama.py` + fidélité `.pptx`, `/revision:oral-prep`, `/revision:oral` | Un diaporama généré et contrôlé, une simulation de jury complète |
@@ -614,6 +615,14 @@ Le projet `~/ING3/info Quantique` **n'est pas modifié** : il sert de référenc
 - **CLAUDE.md** : `claude_md.py` régénère les parties entre `<!-- auto:… -->` (titre, objectifs, examen, sources, agents) et conserve tout le reste, dont *Décisions de l'utilisateur*.
 - **Session non interactive** : sans question possible, `/revision:demarrer` prend les propositions par défaut et les note « à confirmer » dans CLAUDE.md.
 - `./doc renumeroter` (passage à trois chiffres) n'est pas construit : aucune plage n'est près d'être pleine ; à faire quand le besoin apparaît.
+
+**Constats de V2** (intégrés au code) :
+- **Six agents** dans `revision/agents/` : `auditeur` (avec un mode `conventions`, lancé une fois par `/revision:cours`, qui lève l'étape en attente laissée par V1), `correcteur`, `relecteur`, `redacteur-fiche` (nom générique de l'ancien `redacteur-cours`), `qcm-maker`, `latexeur`. Leurs consignes de format ne sont pas recopiées : elles sont dans `docs/formats/` (`fiche.md`, `corrige.md`, `audit.md`, `revue.md`, `qcm.md`) et `docs/ecrire-maths.md`. Un agent qui ne voit pas `${CLAUDE_PLUGIN_ROOT}` remplacé trouve le plugin par la ligne `PLUGIN=` de `./doc`.
+- **`./verif`** lance les scripts de vérification avec le Python du venv, depuis la racine, `domaine/lib/` et `scripts/` importables (même commande sous Linux et Windows, à la place de `./venv/bin/python`). Il refuse un script **sans assert** et sépare les scripts du relecteur (`rev_*.py`, `--rev`).
+- **`./pdf`** remplace `latex/compile.sh` et le `fidelite.py` prévu : `compiler` (LuaLaTeX par latexmk, préambule commun `revision/latex/preambule-revision.tex` trouvé par `TEXINPUTS`, `unicode-math` pour garder l'Unicode des `.md`), `fidelite` (titres dans l'ordre, références `alias p.N`, mots ≥ 97 %, nombres), `apercu` (PNG dans `journal/apercus/`), `etat` (PDF périmés). Le contrôle `.pptx` ↔ `.md` s'y ajoutera en V5.
+- Le latexeur passe de Haiku à **Sonnet** (§5.1) ; le relecteur passe à **Opus** (il était Sonnet dans le projet quantique).
+- Le suivi d'un cours a un second champ, `qcm` (`absent | brouillon | valide`).
+- `/revision:cours` note `questions-cours` en attente (V4) quand ce format est à l'examen.
 
 Le dépôt est versionné avec git : un commit par étape, une étiquette par version (`v0.1.0` pour V0…), la version de `plugin.json` alignée sur l'étiquette.
 

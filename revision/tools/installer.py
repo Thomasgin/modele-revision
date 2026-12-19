@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """installer — prépare un dossier de projet de révision : arborescence, projet.json, permissions,
-scripts d'appel ./doc et ./suivi (+ .cmd pour Windows), venv et dépendances.
+scripts d'appel ./doc, ./suivi, ./verif, ./pdf (+ .cmd pour Windows), venv et dépendances.
 
   python3 installer.py DOSSIER [--systeme linux|windows] [--matiere "…"] [--domaine sources,calcul-sympy] [--sans-venv]
 
@@ -27,7 +27,8 @@ DEPENDANCES = ["pymupdf", "pillow", "pytest", "python-docx", "python-pptx"]
 DOMAINES = PLUGIN / "domaines"
 DOSSIERS = ["depot/originaux", "sources/txt", "sources/pages", "domaine", "fiches", "corriges", "qcm",
             "exercices", "questions-cours", "oral", "scripts", "journal/audits", "journal/corrections",
-            "journal/revues", "journal/analyses"] + [f"sources/{t['dossier']}" for t in TYPES.values()]
+            "journal/revues", "journal/analyses", "journal/apercus", "latex/fiches", "latex/corriges",
+            "scripts/fiches", "scripts/qcm"] + [f"sources/{t['dossier']}" for t in TYPES.values()]
 
 SH = """#!/usr/bin/env sh
 # Script d'appel du plugin revision : ./{nom} <commande> …  (./{nom} -h). Écrit par installer.py.
@@ -50,8 +51,11 @@ set "PYTHONUTF8=1"
 """
 
 
+OUTILS = (("doc", "doctool.py"), ("suivi", "suivi.py"), ("verif", "verif.py"), ("pdf", "pdf.py"))
+
+
 def ecrire_scripts(root: Path) -> None:
-    for nom, outil in (("doc", "doctool.py"), ("suivi", "suivi.py")):
+    for nom, outil in OUTILS:
         sh = root / nom
         ecrire_texte(sh, SH.format(nom=nom, outil=outil, plugin=PLUGIN.as_posix()))
         sh.chmod(sh.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
@@ -150,7 +154,7 @@ def main():
         print(f"  {n} règle(s) de protection des originaux ajoutée(s) à .claude/settings.json")
     g = root / ".gitignore"
     if not g.exists():
-        ecrire_texte(g, "venv/\n__pycache__/\n*.tmp\n")
+        ecrire_texte(g, "venv/\n__pycache__/\n*.tmp\njournal/apercus/\n")
     ecrire_scripts(root)
     extra = installer_domaines(root, [x.strip() for x in a.domaine.split(",") if x.strip()]) if a.domaine else []
     if not a.sans_venv:

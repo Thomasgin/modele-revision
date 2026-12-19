@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""pdf — chaîne PDF à la demande : compilation LaTeX, contrôle de fidélité au .md, aperçu des pages.
+
+  ./pdf compiler latex/fiches/04_moo-intro.tex
+        LuaLaTeX (latexmk), préambule commun du plugin trouvé automatiquement ; nettoie les fichiers auxiliaires.
+        Affiche OK + nombre de pages, ou les erreurs du journal. Signale les débordements (overfull) > 10 pt.
+  ./pdf fidelite fiches/04_moo-intro.md latex/fiches/04_moo-intro.pdf
+        Le PDF dit-il la même chose que le .md ? Contrôles : chaque titre présent et dans l'ordre ; chaque
+        référence « alias p.N » présente ; mots du .md retrouvés dans le PDF (≥ 97 %) ; nombres du .md retrouvés.
+        Code 1 si un contrôle échoue. Le .md reste la référence : on corrige le .tex, jamais l'inverse.
+  ./pdf apercu latex/fiches/04_moo-intro.pdf [1-3] [-r 70]
+        Rend des pages en PNG dans journal/apercus/ pour les regarder.
+  ./pdf etat
+        Les .md de fiches/ et corriges/ qui ont un PDF, et ceux dont le PDF est plus ancien que le .md.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import unicodedata
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from commun import PLUGIN, Projet, die, lire_texte  # noqa: E402
+
+SEUIL_MOTS = 0.97
+REF = re.compile(r"\b([a-z0-9][a-z0-9-]*) p\.\s?(\d+(?:\s?[-–]\s?\d+)?)")
+
+
+def pymupdf():
+    try:
+        import pymupdf as m  # type: ignore
+    except ImportError:
+        die("PyMuPDF manquant dans le venv du projet")
+    return m
+
+
+# ----------------------------------------------------------------------------- compiler
+def cmd_compiler(P: Projet, a):
+    tex = Path(a.tex).resolve()
+    if not tex.exists():
+        die(f"introuvable : {a.tex}")
+    if not shutil.which("latexmk"):
+        die("latexmk introuvable : installer TeX Live (Linux) ou MiKTeX (Windows) — voir /revision:aide pdf")
+    env = dict(os.environ, TEXINPUTS=str(PLUGIN / "latex") + "//" + os.pathsep)
+    r = subprocess.run(["latexmk", "-lualatex", "-interaction=nonstopmode", "-halt-on-error", "-file-line-error",
+                        tex.name], cwd=tex.parent, env=env, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", timeout=600)
+    log = tex.with_suffix(".log")
+    journal = lire_texte(log) if log.exists() else ""
+    subprocess.run(["latexmk", "-c", tex.name], cwd=tex.parent, env=env, capture_output=True)
+    pdf = tex.with_suffix(".pdf")
+    if r.returncode != 0 or not pdf.exists():
+        erreurs = [ln for ln in journal.splitlines() if re.match(r"^(!|.*:\d+: )", ln)][:15]
+        print("ÉCHEC de la compilation :")
+        print("  " + "\n  ".join(erreurs or (r.stdout + r.stderr).strip().splitlines()[-15:]))
+        sys.exit(1)
+    over = [float(x) for x in re.findall(r"Overfull \\hbox \(([\d.]+)pt too wide\)", journal)]
+    gros = [x for x in over if x > 10]
+    with pymupdf().open(pdf) as d:
+        n = d.page_count
+    print(f"OK {pdf.relative_to(P.root).as_posix() if P.root in pdf.parents else pdf} ({n} page(s))")
+    if gros:
+        print(f"! {len(gros)} débordement(s) de plus de 10 pt (max {max(gros):.1f} pt) : à corriger dans le .tex")
+    for ln in journal.splitlines():
+        if "Missing character" in ln:
+            print("! caractère absent de la police : " + ln.strip()[:120])
+            break
+
+
+# ----------------------------------------------------------------------------- fidélité
+def norm(t: str) -> str:
+    t = unicodedata.normalize("NFKC", t)                 # 𝑓 → f, ligatures ﬁ → fi
+    t = t.replace("’", "'").replace("−", "-").replace("–", "-").replace(" ", " ").replace(" ", " ")
+    return t.lower()
+
+
+def texte_md(md: str) -> str:
+    md = re.sub(r"<!--.*?-->", " ", md, flags=re.S)
+    md = re.sub(r"</?(details|summary)>", " ", md)
+    md = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", md)     # liens : garder le texte
+    return md
+
+
+def titres_md(md: str) -> list[str]:
+    out, dans_code = [], False
+    for ln in md.splitlines():
+        if ln.startswith("```") or ln.startswith("~~~"):
+            dans_code = not dans_code
+        elif not dans_code and re.match(r"^#{1,4} ", ln):
+            out.append(re.sub(r"[*_`]", "", ln.lstrip("#").strip()))
+    for s in re.findall(r"<summary>(.*?)</summary>", md):
+        out.append(re.sub(r"[*_`]", "", s).strip())
+    return out
+
+
+def mots(t: str) -> list[str]:
+    return re.findall(r"[^\W\d_]{4,}", t)
+
+
+def nombres(t: str) -> set[str]:
+    return set(re.findall(r"(?<![\w.,])\d+(?:[.,]\d+)?(?![\w])", t))
+
+
+def compact(t: str) -> str:
+    return re.sub(r"[\W_]+", "", t)
+
+
+def cmd_fidelite(P: Projet, a):
+    md_p, pdf_p = Path(a.md), Path(a.pdf)
+    for p in (md_p, pdf_p):
+        if not p.exists():
+            die(f"introuvable : {p}")
+    md = norm(texte_md(lire_texte(md_p)))
+    with pymupdf().open(pdf_p) as d:
+        flags = pymupdf().TEXT_DEHYPHENATE
+        pdf = norm("\n".join(pg.get_text("text", flags=flags) for pg in d))
+    pdf_c = compact(pdf)
+    problemes = []
+
+    # 1. titres, dans l'ordre
+    pos, manquants, desordre = 0, [], []
+    for t in titres_md(lire_texte(md_p)):
+        c = compact(norm(t))
+        if not c:
+            continue
+        k = pdf_c.find(c, pos)
+        if k < 0:
+            if pdf_c.find(c) >= 0:
+                desordre.append(t)
+            else:
+                manquants.append(t)
+        else:
+            pos = k + len(c)
+    nt = len(titres_md(lire_texte(md_p)))
+    print(f"titres : {nt - len(manquants) - len(desordre)}/{nt} présents et dans l'ordre")
+    for t in manquants:
+        problemes.append(f"titre absent du PDF : {t}")
+    for t in desordre:
+        problemes.append(f"titre hors de sa place : {t}")
+
+    # 2. références
+    refs = sorted({f"{m.group(1)} p.{m.group(2)}" for m in REF.finditer(md)})
+    pdf_refs = compact(pdf)
+    absentes = [r for r in refs if compact(r) not in pdf_refs]
+    print(f"références : {len(refs) - len(absentes)}/{len(refs)}")
+    problemes += [f"référence absente : {r}" for r in absentes]
+
+    # 3. mots
+    mm = mots(md)
+    pdf_mots = set(mots(pdf))
+    pdf_mots |= {compact(x) for x in pdf_mots}
+    absents = [w for w in mm if w not in pdf_mots and compact(w) not in pdf_c]
+    taux = 1 - len(absents) / max(1, len(mm))
+    print(f"mots : {taux:.1%} des {len(mm)} mots du .md retrouvés (seuil {SEUIL_MOTS:.0%})")
+    if taux < SEUIL_MOTS:
+        vus = sorted(set(absents), key=absents.index)[:25]
+        problemes.append(f"{len(absents)} mot(s) du .md absents du PDF, dont : {', '.join(vus)}")
+
+    # 4. nombres
+    nm = nombres(md)
+    pdf_n = nombres(pdf) | {x.replace(".", ",") for x in nombres(pdf)} | {x.replace(",", ".") for x in nombres(pdf)}
+    absents_n = sorted(x for x in nm if x not in pdf_n and compact(x) not in pdf_c)
+    print(f"nombres : {len(nm) - len(absents_n)}/{len(nm)}")
+    if absents_n:
+        problemes.append(f"nombre(s) du .md absents du PDF : {', '.join(absents_n[:20])}")
+
+    # 5. ajout de contenu
+    pm = mots(pdf)
+    md_set = set(mm) | {compact(x) for x in mm}
+    en_plus = [w for w in pm if w not in md_set and compact(w) not in compact(md)]
+    if len(en_plus) > 0.05 * max(1, len(pm)):
+        vus = sorted(set(en_plus), key=en_plus.index)[:20]
+        print(f"! {len(en_plus)} mot(s) du PDF absents du .md (contenu ajouté ?) : {', '.join(vus)}")
+
+    for x in problemes:
+        print("✗", x)
+    if problemes:
+        print("FIDÉLITÉ : À CORRIGER")
+        sys.exit(1)
+    print("FIDÉLITÉ : OK")
+
+
+# ----------------------------------------------------------------------------- aperçu, état
+def cmd_apercu(P: Projet, a):
+    pdf = Path(a.pdf)
+    if not pdf.exists():
+        die(f"introuvable : {a.pdf}")
+    out = P.root / "journal" / "apercus"
+    out.mkdir(parents=True, exist_ok=True)
+    with pymupdf().open(pdf) as d:
+        n = d.page_count
+        if a.pages:
+            x, _, y = a.pages.partition("-")
+            pages = range(int(x), int(y or x) + 1)
+        else:
+            pages = range(1, min(n, 3) + 1)
+        for k in pages:
+            if 1 <= k <= n:
+                f = out / f"{pdf.stem}_p{k}.png"
+                d[k - 1].get_pixmap(dpi=a.r).save(f)
+                print(f.relative_to(P.root).as_posix())
+
+
+def cmd_etat(P: Projet, a):
+    for dossier in ("fiches", "corriges"):
+        for md in sorted((P.root / dossier).glob("*.md")):
+            pdf = P.root / "latex" / dossier / f"{md.stem}.pdf"
+            if not pdf.exists():
+                etat = "pas de PDF"
+            elif pdf.stat().st_mtime < md.stat().st_mtime:
+                etat = "PDF PÉRIMÉ (le .md a changé depuis)"
+            else:
+                etat = "PDF à jour"
+            print(f"{dossier}/{md.name:32s} {etat}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sp = ap.add_subparsers(dest="cmd", required=True)
+    s = sp.add_parser("compiler"); s.add_argument("tex"); s.set_defaults(f=cmd_compiler)
+    s = sp.add_parser("fidelite"); s.add_argument("md"); s.add_argument("pdf"); s.set_defaults(f=cmd_fidelite)
+    s = sp.add_parser("apercu"); s.add_argument("pdf"); s.add_argument("pages", nargs="?")
+    s.add_argument("-r", type=int, default=70); s.set_defaults(f=cmd_apercu)
+    sp.add_parser("etat").set_defaults(f=cmd_etat)
+    a = ap.parse_args()
+    a.f(Projet(), a)
+
+
+if __name__ == "__main__":
+    main()
