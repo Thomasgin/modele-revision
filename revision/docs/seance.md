@@ -1,6 +1,6 @@
 # Règles communes des séances d'apprentissage
 
-Lues par `/revision:td`, `exercice`, `explique`, `interro`, `qcm`, `repetition` (et plus tard `question-cours`, `annale`, `oral`).
+Lues par `/revision:td`, `exercice`, `explique`, `interro`, `qcm`, `repetition`, `question-cours`, `annale` et `oral` (avec leurs règles propres).
 Dans ces séances, **c'est l'utilisateur qui travaille** ; Claude pose, vérifie, corrige et enregistre. Pas d'agent : tout se passe dans la conversation.
 
 ## 1. Ton et rythme

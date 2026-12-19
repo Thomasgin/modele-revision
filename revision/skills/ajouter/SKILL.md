@@ -21,6 +21,7 @@ Réponds en français, en tutoyant l'utilisateur.
 5. **Complétude** : `./doc completude` ; corrige chaque problème bloquant (`./doc maj …`), en demandant à l'utilisateur en cas de doute. Relance jusqu'à « Sources complètes ».
 6. **Effets sur le projet** :
    - nouveau cours : propose de l'insérer dans `ordre` (`projet.json`) et de compléter `domaine/etiquettes.txt` avec ses notions (liste validée par l'utilisateur) ;
+   - consignes d'oral : propose `/revision:oral-prep` (et retire l'étape en attente `oral` si elle existe) ;
    - nouvelle annale ou consigne : propose `/revision:analyser` (l'analyse de l'examen et les priorités changent), puis de refaire le plan s'il y en a un ;
    - corrigé officiel d'un TD déjà corrigé : il faudra le confronter au corrigé produit (V2) → `./suivi set <alias-du-td> note "corrigé officiel ajouté : à confronter"`.
 7. **CLAUDE.md** : `python3 "${CLAUDE_PLUGIN_ROOT}/tools/claude_md.py"` (met à jour le tableau des sources, conserve les décisions).

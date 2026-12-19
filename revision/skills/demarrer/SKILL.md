@@ -49,6 +49,7 @@ Puis pose, en une ou deux séries courtes (AskUserQuestion, au plus 4 questions 
 - le **temps disponible** par semaine.
 Ne pose **pas** de question sur le PDF ni sur la langue : Markdown et français par défaut (`pdf: false`, `langue_sortie: "fr"`), modifiables plus tard.
 
+Une épreuve orale s'écrit `{"type": "oral", "duree_min": 15, "questions_min": 10, "formats": ["oral"], "consignes": "<alias des consignes>", "orateurs": 1}`.
 Écris les réponses dans `projet.json` (outil Edit) : `matiere`, `niveau`, `examen.epreuves`, `objectifs`, `temps_disponible.heures_par_semaine`. La date : `./suivi examen AAAA-MM-JJ`.
 
 ## 4. Complétude des sources
@@ -73,6 +74,7 @@ Ne pose **pas** de question sur le PDF ni sur la langue : Markdown et français 
 
 - S'il y a des annales ou des consignes : suis `/revision:analyser` (agent `revision:analyste-examen`, 5 à 10 min). Lance-le **en arrière-plan dès la fin du classement** (§2), pendant les questions sur l'examen et le domaine, et présente son résultat ici. Il confirme ou corrige les formats d'examen donnés à l'étape 3.
 - Ordre de travail : propose l'ordre des cours par `id`, en signalant les chapitres les plus présents à l'examen (`chapitres` de l'analyse) ; fais-le valider et écris-le (`ordre` dans `projet.json`, liste d'alias).
+- **Oral** (une épreuve orale) : ne prépare rien ici. Le plan place `/revision:oral-prep` tôt ; dis-le, et que la préparation commence par le choix du sujet. Consignes absentes : `./suivi attente ajouter oral "consignes de l'oral à déposer, puis /revision:oral-prep"`.
 - **Planning** : suis `/revision:plan` (proposition, ajustement, validation). Session non interactive : laisse le plan proposé non validé, et `./suivi attente ajouter valider-plan "plan proposé dans journal/plan.json, à valider avec /revision:plan"`.
 
 ## 7. CLAUDE.md et fin

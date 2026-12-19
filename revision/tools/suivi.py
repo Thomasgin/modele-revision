@@ -26,10 +26,15 @@ Progression
                                                  dernières réponses (pour reprendre une séance là où elle s'est arrêtée)
 
 QCM (banques qcm/NN_alias.json)
-  ./suivi tirer --u ALIAS|tout [--banque cours] [--n 8] [--type concept,calcul] [--diff 2] [--multi|--simple] [--ids a,b] [--seed S]
+  ./suivi tirer --u ALIAS|tout [--banque cours|oral] [--n 8] [--type concept,calcul] [--diff 2] [--multi|--simple] [--ids a,b] [--seed S]
   ./suivi noter ID LETTRES_COCHEES LETTRES_JUSTES   ♣ : 1 exact, 0.5 partiel sans faute, 0 sinon
   ./suivi valider FICHIER.json                   vérifie le schéma : banque de QCM ou de questions de cours,
-                                                 analyse de l'examen, plan (et les étiquettes)
+                                                 analyse de l'examen, plan, questions du jury (et les étiquettes)
+
+Oral
+  ./suivi tirer --banque oral [--n 5] [--type piege,limites]   questions du jury (oral/questions.json)
+  ./suivi oral temps journal/oraux/FICHIER.md [--diaporama oral/diaporama.md]
+                                                 temps de parole estimé par diapositive (sections « ### Diapo N »)
 """
 from __future__ import annotations
 
@@ -44,6 +49,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from commun import FORMATS, Projet, die, jload, jsave, lire_texte  # noqa: E402
 import planning  # noqa: E402
+import oral  # noqa: E402
 
 ETATS = jload(FORMATS / "etats.json", {})
 CHAMPS: dict[str, dict[str, list[str]]] = {k: v for k, v in ETATS.items() if not k.startswith("_")}
@@ -309,6 +315,13 @@ def cmd_historique(S: Suivi, a):
 # ----------------------------------------------------------------------------- QCM
 def cmd_tirer(S: Suivi, a):
     rng = random.Random(a.seed)
+    if a.banque == "oral":
+        pool = oral.banque(S)
+        if not pool:
+            die("pas de questions du jury (oral/questions.json) — les produire avec /revision:oral-prep")
+        return tirer_cours(S, a, pool, rng)
+    if not a.u:
+        die("--u ALIAS|tout obligatoire (sauf --banque oral)")
     entries = S.P.registre if a.u == "tout" else [S.P.entree(x) for x in a.u.split(",")]
     pool = [dict(q, u=e["alias"]) for e in entries for q in S.bank(e, a.banque)]
     if not pool:
@@ -372,7 +385,11 @@ def tirer_cours(S: Suivi, a, pool: list[dict], rng: random.Random):
         st = stats.get(q["id"])
         out.append(dict(q, deja_vue=bool(st), historique=st["scores"] if st else []))
     print(json.dumps(out, ensure_ascii=False, indent=1))
-    print(f"# {len(out)} question(s) de cours tirée(s) sur {len(pool)} disponible(s)", file=sys.stderr)
+    print(f"# {len(out)} question(s) tirée(s) sur {len(pool)} disponible(s)", file=sys.stderr)
+
+
+def cmd_oral(S: Suivi, a):
+    oral.temps(S, a.fichier, a.diaporama)
 
 
 def cmd_copie(S: Suivi, a):
@@ -416,6 +433,8 @@ def cmd_valider(S: Suivi, a):
             errs, resume = planning.valider_questions_cours(S, data["questions"])
         elif genre == "analyse":
             errs, resume = planning.valider_analyse(S, data)
+        elif genre == "oral":
+            errs, resume = oral.valider(S, data, planning._tags)
         else:
             errs, resume = planning.valider_plan(S, data)
         print(resume)
@@ -504,9 +523,11 @@ def main():
     s = sp.add_parser("revoir"); s.add_argument("--n", type=int, default=10); s.add_argument("--u"); s.set_defaults(f=cmd_revoir)
     s = sp.add_parser("historique"); s.add_argument("--u", required=True); s.add_argument("--kind")
     s.add_argument("--n", type=int, default=50); s.set_defaults(f=cmd_historique)
-    s = sp.add_parser("tirer"); s.add_argument("--u", required=True); s.add_argument("--n", type=int, default=8)
+    s = sp.add_parser("oral"); s.add_argument("action", choices=["temps"]); s.add_argument("fichier")
+    s.add_argument("--diaporama"); s.set_defaults(f=cmd_oral)
+    s = sp.add_parser("tirer"); s.add_argument("--u"); s.add_argument("--n", type=int, default=8)
     s.add_argument("--type"); s.add_argument("--diff", type=int); s.add_argument("--ids"); s.add_argument("--seed", type=int)
-    s.add_argument("--banque", choices=["qcm", "cours"], default="qcm")
+    s.add_argument("--banque", choices=["qcm", "cours", "oral"], default="qcm")
     g = s.add_mutually_exclusive_group(); g.add_argument("--multi", action="store_true"); g.add_argument("--simple", action="store_true")
     s.set_defaults(f=cmd_tirer)
     s = sp.add_parser("noter"); s.add_argument("id"); s.add_argument("cochees"); s.add_argument("justes")

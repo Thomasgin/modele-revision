@@ -1,6 +1,6 @@
 # Modèle de révision — document de conception
 
-> Version 0.7 · 2026-12-19 · statut : **V4 construite et testée** (agents `analyste-examen` et `cours-maker`, `/revision:analyser`, `/revision:plan`, `/revision:question-cours`, `/revision:annale`, `./suivi plan` et `./suivi copie`, 25 tests automatiques ; dans `essais/v1`, l'annale analysée, corrigée, passée en examen blanc et notée 12,5/20 au barème, et le planning validé) ; prochaine étape : V5
+> Version 0.8 · 2026-12-19 · statut : **V5 construite et testée** (agent `oral-maker`, `/revision:oral-prep`, `/revision:oral`, `./pdf diaporama` et le contrôle `.pptx` ↔ `.md`, `./suivi oral temps`, plan à dates d'épreuve, 35 tests automatiques ; dans `essais/v1`, un oral NSGA-II préparé, relu deux fois et approuvé, son diaporama généré et fidèle, et une répétition complète devant le jury) ; prochaine étape : V6
 > Changements depuis la 0.1 : plugin renommé `revision` ; permissions limitées aux originaux (§4.1) ; plages d'`id` rééquilibrées (§4.3) ; Markdown par défaut, PDF à la demande ; diaporama de l'oral intégré ; dépôt versionné avec git ; étapes de construction rendues indépendantes (§11) ; skill d'aide `/revision:aide` (§6.5) ; compatibilité Windows et question du système dans `/revision:demarrer` (§3.4, §9), Windows reporté en V7 ; numérisation des manuscrits passée en dernière version (V8) ; projet d'essai choisi (§12).
 > Origine : l'environnement « info Quantique » (`~/ING3/info Quantique`), généralisé à toute matière et tout type d'examen.
 > Forme retenue : un **plugin Claude Code** (le moteur) + un **dossier par matière** (les données).
@@ -103,8 +103,9 @@ revision/
     suivi.py                        ./suivi : état, progression, répétition espacée, QCM, planning
     numerise.py                     pré-traitement des images de manuscrits (§7)
     verif.py                        ./verif : lance les scripts de vérification (V2)
-    pdf.py                          ./pdf : compilation, fidélité PDF ↔ .md (.pptx ↔ .md en V5), aperçu (V2)
-    diaporama.py                    oral/diaporama.md → .pptx (python-pptx)
+    pdf.py                          ./pdf : compilation, fidélité PDF ↔ .md et .pptx ↔ .md, aperçu (V2, V5)
+    diaporama.py                    oral/diaporama.md → .pptx (python-pptx), contrôle, fidélité (via ./pdf)
+    oral.py                         questions du jury, temps de parole (via ./suivi)
     agents_table.py                 génère le tableau des agents pour CLAUDE.md
     aide.py                         liste des commandes pour /revision:aide, tirée des SKILL.md ; --verifier
   latex/
@@ -595,7 +596,7 @@ domaine/
 | V2 ✅ | Agents de production + `/revision:cours`, `/revision:corriger` ; latexeur + `fidelite.py` + `/revision:pdf` | Une fiche et un corrigé produits et relus en Markdown ; l'un des deux compilé en PDF à la demande, fidélité contrôlée |
 | V3 ✅ | Skills d'apprentissage reprises (`td`, `exercice`, `explique`, `interro`, `qcm`, `repetition`, `bilan`) | Une séance de chaque, enregistrée par `./suivi` |
 | V4 ✅ | Examen : `analyste-examen`, `/revision:analyser`, `/revision:annale`, `cours-maker`, `/revision:question-cours`, `/revision:plan` | Un examen blanc corrigé selon le barème |
-| V5 | Oral : `oral-maker`, `diaporama.py` + fidélité `.pptx`, `/revision:oral-prep`, `/revision:oral` | Un diaporama généré et contrôlé, une simulation de jury complète |
+| V5 ✅ | Oral : `oral-maker`, `diaporama.py` + fidélité `.pptx`, `/revision:oral-prep`, `/revision:oral` | Un diaporama généré et contrôlé, une simulation de jury complète |
 | V6 | Module `quantique` extrait de qlib ; essai sur une copie du projet quantique (sans toucher l'original) | Mêmes résultats que l'environnement actuel sur un TD |
 | V7 | **Windows** : transfert du plugin sur le PC Windows, scripts `doc.cmd`/`suivi.cmd`, contrôle `./doc environnement` pour Windows, points à vérifier du §3.4 | Le projet d'essai rejoué sous Windows de bout en bout (démarrage, production, une séance d'entraînement) avec les mêmes résultats que sous Linux |
 | V8 | **Numérisation des manuscrits** (dernière version) : `numerise.py`, `transcripteur`, mode transcription, `/revision:numeriser`, `ecriture.md` | Trois pages manuscrites réelles transcrites et validées, sous Linux puis sous Windows |
@@ -619,7 +620,7 @@ Le projet `~/ING3/info Quantique` **n'est pas modifié** : il sert de référenc
 **Constats de V2** (intégrés au code) :
 - **Six agents** dans `revision/agents/` : `auditeur` (avec un mode `conventions`, lancé une fois par `/revision:cours`, qui lève l'étape en attente laissée par V1), `correcteur`, `relecteur`, `redacteur-fiche` (nom générique de l'ancien `redacteur-cours`), `qcm-maker`, `latexeur`. Leurs consignes de format ne sont pas recopiées : elles sont dans `docs/formats/` (`fiche.md`, `corrige.md`, `audit.md`, `revue.md`, `qcm.md`) et `docs/ecrire-maths.md`. Un agent qui ne voit pas `${CLAUDE_PLUGIN_ROOT}` remplacé trouve le plugin par la ligne `PLUGIN=` de `./doc`.
 - **`./verif`** lance les scripts de vérification avec le Python du venv, depuis la racine, `domaine/lib/` et `scripts/` importables (même commande sous Linux et Windows, à la place de `./venv/bin/python`). Il refuse un script **sans assert** et sépare les scripts du relecteur (`rev_*.py`, `--rev`).
-- **`./pdf`** remplace `latex/compile.sh` et le `fidelite.py` prévu : `compiler` (LuaLaTeX par latexmk, préambule commun `revision/latex/preambule-revision.tex` trouvé par `TEXINPUTS`, `unicode-math` pour garder l'Unicode des `.md`), `fidelite` (titres dans l'ordre, références `alias p.N`, mots ≥ 97 %, nombres), `apercu` (PNG dans `journal/apercus/`), `etat` (PDF périmés). Le contrôle `.pptx` ↔ `.md` s'y ajoutera en V5.
+- **`./pdf`** remplace `latex/compile.sh` et le `fidelite.py` prévu : `compiler` (LuaLaTeX par latexmk, préambule commun `revision/latex/preambule-revision.tex` trouvé par `TEXINPUTS`, `unicode-math` pour garder l'Unicode des `.md`), `fidelite` (titres dans l'ordre, références `alias p.N`, mots ≥ 97 %, nombres), `apercu` (PNG dans `journal/apercus/`), `etat` (PDF périmés). Le contrôle `.pptx` ↔ `.md` s'y est ajouté en V5 (`./pdf diaporama`, `./pdf fidelite … .pptx`).
 - Le latexeur passe de Haiku à **Sonnet** (§5.1) ; le relecteur passe à **Opus** (il était Sonnet dans le projet quantique).
 - Le suivi d'un cours a un second champ, `qcm` (`absent | brouillon | valide`).
 - `/revision:cours` note `questions-cours` en attente (V4) quand ce format est à l'examen.
@@ -640,6 +641,14 @@ Le projet `~/ING3/info Quantique` **n'est pas modifié** : il sert de référenc
 - **Examen blanc** : pendant l'épreuve, seulement « Noté », copie recopiée au fil de l'eau dans `journal/examens/`. La note n'est **jamais calculée de tête** : la notation est écrite en JSON et `./suivi copie` contrôle (points ≤ max, total = barème), calcule la note /20 et les sous-totaux, enregistre chaque question (`kind annale`, ratée → répétition espacée) et refuse un second enregistrement. `blanc` compose un sujet inédit au format de l'analyse à partir des banques.
 - **Questions de cours** : banque `questions-cours/NN_alias.json` (attendus pondérés avec `alias p.N`, somme des poids = barème, réponse modèle), écrite par `cours-maker` dans `/revision:cours` en même temps que le QCM, relue en mode `questions-cours`. Note → score de répétition : ≥ 80 % = 1, ≥ 40 % = 0,5.
 - Le test des skills contrôle que toute commande `./suivi` citée par une skill existe (liste lue dans `suivi.py`).
+
+**Constats de V5** (intégrés au code) :
+- **Le `.md` fait foi** : `oral/diaporama.md` (en-tête, `## N. Titre`, ligne `<!-- duree=… -->`, 1 à 6 points, une figure par script, notes obligatoires) ; `./pdf diaporama controler` puis `construire` (python-pptx, 16:9, notes de l'orateur dans le `.pptx`) ; `./pdf fidelite` compare diapositive par diapositive et signale un `.pptx` plus ancien que le `.md`. Le `.pptx` n'est jamais retouché à la main. Défaut trouvé à l'aperçu : titre et sous-titre de la diapositive de titre superposés (seules deux cotes fixées) → les quatre cotes sont posées.
+- **Temps** : le contrôle alerte quand les notes d'une diapositive dépassent 150 mots/min de sa durée (débit posé 130) ; à l'essai, la première revue avait dû recompter à la main (diapos 1-2 à 165 et 150 mots/min). `./suivi oral temps` estime la présentation réelle : à la répétition, 11:24 pour 10:00 alors que les notes tenaient en 9:00 (l'oral s'allonge, il faut répéter au chronomètre).
+- **Relecture** : mode `oral` du relecteur (chiffres refaits par script, références sur le rendu). Erreur bloquante trouvée à l'essai : « 95,2 % » présenté comme un plafond alors que c'est un repère (20 points réguliers) ; corrigée, puis approuvée en revue 2. Chaque chiffre dit à l'oral a désormais son assert à l'arrondi annoncé.
+- **Jury** : banque `oral/questions.json` (15 à 30 questions typées, attendus pondérés, relances), tirée par `./suivi tirer --banque oral` ; une ou deux questions tirées de la présentation ; notation par attendus (≥ 80 % = 1, ≥ 40 % = 0,5) et présentation notée sur les critères des consignes, enregistrée en `kind oral`.
+- **Planning** : une épreuve a sa propre date (`avant`) ; l'oral du 2027-01-18 passe avant l'écrit du 2027-01-20 (défaut trouvé : le plan ne connaissait que la date de l'examen). `oral-prep` en tête, questions et deux répétitions à la fin, pas d'examen blanc écrit pour un examen seulement oral ; `plan fait` cherche d'abord l'action exacte (sinon `/revision:oral` cochait `oral-prep`).
+- Essais lancés depuis la session principale par des sous-agents (auteur, relecteur, étudiant) quand les sessions `claude -p` ne sont pas disponibles.
 
 Le dépôt est versionné avec git : un commit par étape, une étiquette par version (`v0.1.0` pour V0…), la version de `plugin.json` alignée sur l'étiquette.
 

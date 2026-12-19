@@ -66,8 +66,12 @@ def bloc_examen(cfg: dict) -> str:
     out = [f"- Date : {ex.get('date') or 'non fixée'}"]
     for ep in ex.get("epreuves") or []:
         bits = [ep.get("type", "?")]
+        if ep.get("date"):
+            bits.append(f"le {ep['date']}")
         if ep.get("duree_min"):
-            bits.append(f"{ep['duree_min']} min")
+            bits.append(f"{ep['duree_min']} min" + (f" + {ep['questions_min']} min de questions" if ep.get("questions_min") else ""))
+        if ep.get("consignes"):
+            bits.append(f"consignes : `{ep['consignes']}`")
         if ep.get("documents"):
             bits.append(f"documents : {ep['documents']}")
         if ep.get("formats"):

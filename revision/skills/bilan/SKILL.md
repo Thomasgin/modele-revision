@@ -20,6 +20,7 @@ Paramètres : `$ARGUMENTS` (une source pour un bilan détaillé, facultatif). R�
 ## 3. Présenter (20 lignes au plus)
 - **Production** : fiches validées x / cours, banques de QCM validées, banques de questions de cours, corrigés préparés y / (TD + annales).
 - **Entraînement** : autonomie par TD (non fait / guidé / seul), notes d'examens blancs ; score global, meilleurs et moins bons chapitres ; les 3 notions les plus faibles (étiquette, score, nombre de réponses).
+- **Oral** (épreuve orale) : préparation (`./suivi etat` : `preparation` des consignes), diaporama généré et fidèle (`./pdf fidelite oral/diaporama.md oral/diaporama.pptx`), répétitions faites (`./suivi historique --u CONSIGNES --kind oral`) et score moyen aux questions du jury.
 - **Examens blancs** : notes successives /20 (tendance) et partie qui coûte le plus (dernière copie de `journal/examens/`).
 - **Échéances** : J-n ; éléments à revoir aujourd'hui ; **plan** : tâches faites / prévues, retard éventuel (sans plan : propose `/revision:plan`).
 - **Étapes en attente** (`./suivi attente`) : pour chacune, si la commande existe maintenant (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/aide.py" liste`), propose de la lancer ; sinon dis dans quelle version elle arrive.

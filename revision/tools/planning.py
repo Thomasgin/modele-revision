@@ -14,7 +14,8 @@ TYPES_QC = {"definition", "explication", "comparaison", "methode", "exemple", "p
 
 # Temps de l'utilisateur (heures) par séance ; la production par les agents ne compte que pour la lecture.
 DUREES = {"cours": 1.0, "corriger": 0.25, "td": 1.5, "td-seul": 1.0, "qcm": 0.5, "question-cours": 0.75,
-          "interro": 0.5, "exercice": 0.5, "repetition": 0.5}
+          "interro": 0.5, "exercice": 0.5, "repetition": 0.5,
+          "oral-prep": 1.5, "oral-questions": 0.5}
 
 
 # ----------------------------------------------------------------------------- contrôles
@@ -118,6 +119,8 @@ def valider_plan(S, d: dict) -> tuple[list[str], str]:
 
 
 def detecter(d) -> str:
+    if isinstance(d, dict) and "oral" in d and "questions" in d:
+        return "oral"
     if isinstance(d, dict) and "semaines" in d:
         return "plan"
     if isinstance(d, dict) and "parties" in d:
@@ -176,7 +179,10 @@ def taches_a_faire(S) -> list[dict]:
         if w and w >= 0.25:
             t(f"/revision:interro {c} focus=calcul" if formats & {"exercices", "probleme"} else f"/revision:question-cours {c}",
               "interro", f"chapitre lourd{pq} : une séance de plus", c)
-    duree = max([ep.get("duree_min", 120) for ep in (cfg.get("examen") or {}).get("epreuves", [])] or [120]) / 60
+    epreuves = (cfg.get("examen") or {}).get("epreuves", [])
+    oraux = [ep for ep in epreuves if ep.get("type") == "oral" or "oral" in ep.get("formats", [])]
+    ecrits = [ep for ep in epreuves if ep not in oraux]
+    duree = max([ep.get("duree_min", 120) for ep in ecrits] or [120]) / 60
     annales = [e for e in reg if e["type"] == "annale"]
     for e in reversed(annales):                        # en tête : 15 min de l'utilisateur, prêt bien avant l'examen blanc
         if et(e["alias"], "correction") != "corrige":
@@ -184,9 +190,27 @@ def taches_a_faire(S) -> list[dict]:
                            "pourquoi": "corrigé caché de l'annale (avant l'examen blanc)", "chapitre": None})
     finales = [(f"/revision:annale {e['alias']}", f"examen blanc sur l'annale {e.get('date') or ''}".strip())
                for e in annales if not any(n["u"] == e["alias"] for n in S.etat.get("_notes_annales", []))]
-    finales.append(("/revision:annale blanc", "examen blanc inédit, au format de l'examen"))
+    if ecrits or not oraux:
+        finales.append(("/revision:annale blanc", "examen blanc inédit, au format de l'examen"))
     for act, pq in finales:
         out.append({"action": act, "heures": round(duree + 0.5, 2), "pourquoi": pq, "chapitre": None, "fin": True})
+    for ep in oraux:                                   # oral : préparation tôt, entraînement aux questions, puis 2 répétitions
+        alias = ep.get("consignes")
+        if not alias or et(alias, "preparation") != "pret":
+            out.insert(0, {"action": "/revision:oral-prep", "heures": DUREES["oral-prep"], "chapitre": None,
+                           "pourquoi": "préparer l'oral (plan, questions du jury, diaporama) bien avant la date"})
+        d_oral = round((ep.get("duree_min", 15) + ep.get("questions_min", 10)) / 60 + 0.5, 2)
+        avant = ep.get("date") or (cfg.get("examen") or {}).get("date")
+        for x in out:
+            if x["action"] == "/revision:oral-prep":
+                x["avant"] = avant
+        for act, h, pq in (("/revision:oral questions", DUREES["oral-questions"], "questions du jury, sans support"),
+                           ("/revision:oral", d_oral, "répétition complète chronométrée devant le jury"),
+                           ("/revision:oral", d_oral, "seconde répétition, après correction")):
+            out.append({"action": act, "heures": h, "pourquoi": pq, "chapitre": None, "fin": True, "avant": avant})
+    d_ecrit = min([ep["date"] for ep in ecrits if ep.get("date")] or [(cfg.get("examen") or {}).get("date")])
+    for x in out:
+        x.setdefault("avant", d_ecrit)               # chaque tâche doit être faite avant la date de son épreuve
     return out
 
 
@@ -199,7 +223,8 @@ def proposer(S, heures: float | None, debut: str | None, remplacer: bool) -> Non
     d_exam = (cfg.get("examen") or {}).get("date")
     if not d_exam:
         die("date d'examen non fixée (./suivi examen AAAA-MM-JJ)")
-    exam = date.fromisoformat(d_exam)
+    dates = [d_exam] + [ep["date"] for ep in (cfg.get("examen") or {}).get("epreuves", []) if ep.get("date")]
+    exam = max(date.fromisoformat(x) for x in dates)          # le plan court jusqu'à la dernière épreuve
     jour = date.fromisoformat(debut) if debut else date.today()
     h = heures or (cfg.get("temps_disponible") or {}).get("heures_par_semaine") or 6
     if exam <= jour:
@@ -224,9 +249,13 @@ def proposer(S, heures: float | None, debut: str | None, remplacer: bool) -> Non
                                 "pourquoi": "erreurs arrivées à échéance"})
             reste[i] -= DUREES["repetition"]
     # examens blancs : à partir de la fin (le dernier la dernière semaine, les autres avant)
-    j = len(semaines) - 1
-    for x in reversed(fin_taches):
-        while j >= 0 and reste[j] < x["heures"]:
+    def avant(x, i):                                   # la semaine i commence-t-elle avant la date de l'épreuve ?
+        return not x.get("avant") or semaines[i]["debut"] < x["avant"]
+    groupe, j = object(), len(semaines) - 1
+    for x in sorted(fin_taches, key=lambda x: (x.get("avant") or "", x["_k"]), reverse=True):
+        if x.get("avant") != groupe:                   # une épreuve à la fois, en partant de la fin : l'ordre est gardé
+            groupe, j = x.get("avant"), len(semaines) - 1
+        while j >= 0 and (reste[j] < x["heures"] - 1e-9 or not avant(x, j)):
             j -= 1
         if j < 0:
             taches.append(x)
@@ -238,11 +267,12 @@ def proposer(S, heures: float | None, debut: str | None, remplacer: bool) -> Non
     for x in taches:
         while i < len(semaines) and reste[i] < x["heures"] - 1e-9:
             i += 1
-        if i == len(semaines):
+        k = next((k for k in range(i, len(semaines)) if reste[k] >= x["heures"] - 1e-9), len(semaines))
+        if k == len(semaines) or not avant(x, k):
             non_places.append(x)
             continue
-        semaines[i]["taches"].append(x)
-        reste[i] -= x["heures"]
+        semaines[k]["taches"].append(x)
+        reste[k] -= x["heures"]
     n = 0
     for s in semaines:
         s["taches"].sort(key=lambda x: (x.get("fin", False), x["action"] == "/revision:repetition", x.get("_k", 0)))
@@ -252,6 +282,8 @@ def proposer(S, heures: float | None, debut: str | None, remplacer: bool) -> Non
             x["fait"] = False
             x.pop("fin", None)
             x.pop("_k", None)
+            if x.get("avant") == d_exam:
+                x.pop("avant", None)
     alertes = []
     if non_places:
         chap = sorted({x["chapitre"] for x in non_places if x.get("chapitre")})
@@ -262,6 +294,7 @@ def proposer(S, heures: float | None, debut: str | None, remplacer: bool) -> Non
         alertes.append("pas d'analyse de l'examen (journal/analyses/examen.json) : priorités par l'ordre de travail seul")
     plan = {"cree": jour.isoformat(), "examen": d_exam, "heures_semaine": h, "valide": False,
             "semaines": semaines, "non_places": [{k: v for k, v in x.items() if k not in ("fin", "_k")} for x in non_places],
+            "derniere_epreuve": exam.isoformat(),
             "alertes": alertes}
     jsave(f, plan)
     afficher(S, plan, tout=True)
@@ -315,14 +348,14 @@ def fait(S, texte: str) -> None:
     if not plan:
         print("Pas de plan : rien à cocher.")
         return
-    for s in plan["semaines"]:
-        for t in s["taches"]:
-            if not t["fait"] and texte in t["action"]:
-                t["fait"] = True
-                t["date"] = date.today().isoformat()
-                jsave(f, plan)
-                print(f"OK {t['id']} fait : {t['action']}")
-                return
+    taches = [t for s in plan["semaines"] for t in s["taches"] if not t["fait"]]
+    # l'action exacte d'abord (« /revision:oral » ne doit pas cocher « /revision:oral-prep »), puis le texte contenu
+    for t in [t for t in taches if t["action"] == texte.strip()] + [t for t in taches if texte in t["action"]]:
+        t["fait"] = True
+        t["date"] = date.today().isoformat()
+        jsave(f, plan)
+        print(f"OK {t['id']} fait : {t['action']}")
+        return
     print(f"Aucune tâche non faite du plan ne correspond à {texte!r}.")
 
 

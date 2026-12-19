@@ -12,6 +12,12 @@
         Rend des pages en PNG dans journal/apercus/ pour les regarder.
   ./pdf etat
         Les .md de fiches/ et corriges/ qui ont un PDF, et ceux dont le PDF est plus ancien que le .md.
+
+Diaporama de l'oral (docs/formats/diaporama.md) :
+  ./pdf diaporama controler oral/diaporama.md       format, 1 à 6 points, notes, figures, temps total ≤ duree_min
+  ./pdf diaporama construire oral/diaporama.md [-o oral/diaporama.pptx]
+  ./pdf fidelite oral/diaporama.md oral/diaporama.pptx   titres, points, notes et figures identiques, dans l'ordre
+  ./pdf apercu oral/diaporama.pptx [1-3]            PNG des diapositives (LibreOffice nécessaire)
 """
 from __future__ import annotations
 
@@ -26,6 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from commun import PLUGIN, Projet, die, lire_texte  # noqa: E402
+import diaporama  # noqa: E402
 
 SEUIL_MOTS = 0.97
 REF = re.compile(r"\b([a-z0-9][a-z0-9-]*) p\.\s?(\d+(?:\s?[-–]\s?\d+)?)")
@@ -115,6 +122,16 @@ def cmd_fidelite(P: Projet, a):
     for p in (md_p, pdf_p):
         if not p.exists():
             die(f"introuvable : {p}")
+    if pdf_p.suffix.lower() == ".pptx":
+        errs, resume = diaporama.fidelite(md_p, pdf_p)
+        print(resume)
+        if pdf_p.stat().st_mtime < md_p.stat().st_mtime:
+            errs.append("le .pptx est plus ancien que le .md : régénérer (./pdf diaporama construire)")
+        print("\n".join(f"  ✗ {e}" for e in errs) or "FIDÈLE")
+        if errs:
+            print("NON FIDÈLE : régénérer le .pptx depuis le .md (ne jamais retoucher le .pptx)")
+            sys.exit(1)
+        return
     md = norm(texte_md(lire_texte(md_p)))
     with pymupdf().open(pdf_p) as d:
         flags = pymupdf().TEXT_DEHYPHENATE
@@ -192,6 +209,11 @@ def cmd_apercu(P: Projet, a):
         die(f"introuvable : {a.pdf}")
     out = P.root / "journal" / "apercus"
     out.mkdir(parents=True, exist_ok=True)
+    if pdf.suffix.lower() == ".pptx":
+        try:
+            pdf = diaporama.en_pdf(pdf, out)
+        except RuntimeError as ex:
+            die(str(ex))
     with pymupdf().open(pdf) as d:
         n = d.page_count
         if a.pages:
@@ -219,6 +241,27 @@ def cmd_etat(P: Projet, a):
             print(f"{dossier}/{md.name:32s} {etat}")
 
 
+def cmd_diaporama(P: Projet, a):
+    md = Path(a.md)
+    if not md.exists():
+        die(f"introuvable : {a.md}")
+    if a.action == "controler":
+        errs, alertes, resume = diaporama.controler(md, {e["alias"] for e in P.registre})
+        print(resume)
+        for x in alertes:
+            print(f"  ⚠ {x}")
+        for x in errs:
+            print(f"  ✗ {x}")
+        print("INVALIDE" if errs else "VALIDE")
+        sys.exit(1 if errs else 0)
+    errs, _, _ = diaporama.controler(md, {e["alias"] for e in P.registre})
+    if errs:
+        die(f"{len(errs)} erreur(s) dans {a.md} — ./pdf diaporama controler {a.md}")
+    sortie = Path(a.o) if a.o else md.with_suffix(".pptx")
+    n = diaporama.construire(md, sortie)
+    print(f"OK : {sortie.as_posix()} écrit ({n} diapositives) — contrôler : ./pdf fidelite {a.md} {sortie.as_posix()}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest="cmd", required=True)
@@ -227,6 +270,8 @@ def main():
     s = sp.add_parser("apercu"); s.add_argument("pdf"); s.add_argument("pages", nargs="?")
     s.add_argument("-r", type=int, default=70); s.set_defaults(f=cmd_apercu)
     sp.add_parser("etat").set_defaults(f=cmd_etat)
+    s = sp.add_parser("diaporama"); s.add_argument("action", choices=["controler", "construire"]); s.add_argument("md")
+    s.add_argument("-o"); s.set_defaults(f=cmd_diaporama)
     a = ap.parse_args()
     a.f(Projet(), a)
 

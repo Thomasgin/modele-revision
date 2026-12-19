@@ -28,7 +28,7 @@ DOMAINES = PLUGIN / "domaines"
 DOSSIERS = ["depot/originaux", "sources/txt", "sources/pages", "domaine", "fiches", "corriges", "qcm",
             "exercices", "questions-cours", "oral", "scripts", "journal/audits", "journal/corrections",
             "journal/revues", "journal/analyses", "journal/apercus", "latex/fiches", "latex/corriges",
-            "scripts/fiches", "scripts/qcm", "scripts/exercices", "journal/brouillons", "journal/examens"] + [f"sources/{t['dossier']}" for t in TYPES.values()]
+            "scripts/fiches", "scripts/qcm", "scripts/exercices", "journal/brouillons", "journal/examens", "oral/figures", "scripts/oral", "journal/oraux"] + [f"sources/{t['dossier']}" for t in TYPES.values()]
 
 SH = """#!/usr/bin/env sh
 # Script d'appel du plugin revision : ./{nom} <commande> …  (./{nom} -h). Écrit par installer.py.
