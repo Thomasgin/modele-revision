@@ -25,6 +25,7 @@ Ordre de lecture : `CLAUDE.md` du projet → ce fichier → le format concerné 
 - **Format** : Markdown. C'est la version de référence ; un PDF n'en est qu'une copie, faite à la demande (`/revision:pdf`).
 - Les fichiers dérivés d'une source sont nommés `NN_alias` (`fiches/03_moea.md`, `corriges/20_td-moo-1.md`).
 - Formules : en Unicode, selon `docs/ecrire-maths.md` (jamais de LaTeX dans un `.md`).
+- **Figures** : seulement quand elles aident à comprendre ; produites par script (`scripts/figures/`, `figures.enregistrer`), jamais à la main, données vérifiées, légende complète ; une figure fausse est une erreur bloquante (`docs/formats/figures.md`).
 - Scripts de vérification : lancés par `./verif` (Python du venv, `domaine/lib/` importable), jamais par un `python` du système.
 
 ## 4. Vérifier

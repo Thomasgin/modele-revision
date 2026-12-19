@@ -23,7 +23,9 @@ Le support central de révision d'un chapitre. Il sert à **comprendre**, puis �
 ## 4. Méthodes
 Une sous-section par savoir-faire du chapitre (algorithme à dérouler, calcul type, démarche) :
 recette numérotée → exemple **entièrement déroulé**, une étape par ligne → « Vérifié : `scripts/fiches/NN_alias.py` ».
-Chapitre sans calcul : « Démarches et comparaisons » (tableaux comparatifs, critères de choix, schémas en texte).
+Chapitre sans calcul : « Démarches et comparaisons » (tableaux comparatifs, critères de choix, schémas).
+
+**Figures** (facultatives, 0 à 3 en général) : là où une forme, une position ou une évolution se voit mieux qu'elle ne se lit (front de Pareto, courbe, graphe, déroulé, schéma), selon `docs/formats/figures.md` : script `scripts/figures/NN_alias_*.py`, PNG dans `fiches/figures/`, `![légende](figures/…png)`.
 
 ## 5. Lien avec les TD et l'examen
 | Question (TD, annale) | Méthode (§4.x) | Notion |

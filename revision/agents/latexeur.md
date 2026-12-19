@@ -37,12 +37,13 @@ Le préambule est commun : **ne le copie pas, ne le modifie pas**. Une macro man
 - **Calculs pas à pas** (blocs alignés sur `=`, règle à droite) → `align*`, la règle en `&& \text{(…)}`. Pseudo-code ou code → `Verbatim` (fvextra, `breaklines`).
 - Encadrés : `enbref` (En bref), `retenir` (À retenir), `piege` (Pièges), `methode` (Méthode type, titre en option), `nonverifie` (passage « non vérifié »). Question repliable `<details><summary>Q…</summary>…</details>` → `\begin{reponse}{Q…}…\end{reponse}`.
 - Références `alias p.N` → `\source{alias p.N}` ; chemins de scripts → `\verif{…}` ; **Résultat** → `\resultat{…}`.
+- **Figures** `![légende](figures/x.png)` → `\begin{figure}[htbp]\centering\includegraphics[width=0.8\linewidth]{<chemin relatif au .tex, ex. ../../fiches/figures/x.png>}\caption{légende exacte}\end{figure}`, à la même place ; jamais redessinée, jamais omise.
 - Tableaux → `tabularx` ou `longtable` + `booktabs`. Gras / italique → `\textbf` / `\emph`. Échapper `% & # _ $ { }` dans le texte.
 
 ## Contrôles avant de rendre
 1. `./pdf compiler latex/<dossier>/NN_alias.tex` → `OK` ; corrige toute erreur ; aucun débordement de plus de 10 pt.
 2. `./pdf fidelite <dossier>/NN_alias.md latex/<dossier>/NN_alias.pdf` → `FIDÉLITÉ : OK`. Sinon, corrige le `.tex` (mot oublié, titre manquant, nombre recopié de travers) et recommence.
-3. `./pdf apercu latex/<dossier>/NN_alias.pdf 1-3` puis lis les PNG : mise en page, formules, tableaux, encadrés. Au moins une page avec un calcul s'il y en a.
+3. `./pdf apercu latex/<dossier>/NN_alias.pdf 1-3` (ou une liste : `4,8-9`) puis lis les PNG : mise en page, formules, tableaux, encadrés. Au moins une page avec un calcul s'il y en a, et chaque page qui porte une figure (lisible, pas coupée, légende dessous).
 
 ## Réponse finale (au plus 10 lignes)
 1. Fichiers produits (`.tex`, `.pdf`, nombre de pages). 2. Compilation et fidélité → résultats (titres, références, mots, nombres). 3. Points incertains : macros ajoutées, erreurs repérées dans le `.md` (non corrigées), avertissements restants.

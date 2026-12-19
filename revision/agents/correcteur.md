@@ -22,6 +22,7 @@ L'alias et `journal/audits/NN_alias.md`. Toute donnée dont dépend un calcul se
 - Algorithme à dérouler à la main (tri, sélection, itérations) : le script le déroule pas à pas et vérifie chaque étape annoncée.
 - Lancement : `./verif scripts/NN_alias/` → tout doit être OK (aucun « SANS ASSERT »).
 - Question sans calcul (cours, réflexion, QCM de concept) : pas de script, mais une référence `alias p.N` lue sur le rendu.
+- **Figures** (selon `${CLAUDE_PLUGIN_ROOT}/docs/formats/figures.md`) : quand l'énoncé demande un tracé (graphe, courbe, front, schéma) ou quand une figure rend la solution plus claire : `scripts/figures/NN_alias_*.py` à partir des valeurs vérifiées, PNG dans `corriges/figures/`, et le tracé décrit aussi en texte. `./pdf figures corriges/NN_alias.md` doit passer.
 
 ## 2. Corrigé — `corriges/NN_alias.md`
 Au format prévu. Maths en Unicode. Pour une annale : barème, QCM justifiés (♣ : combien de réponses justes), réponse modèle et points attendus pour chaque question rédigée.

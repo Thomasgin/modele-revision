@@ -59,10 +59,11 @@ Une épreuve orale s'écrit `{"type": "oral", "duree_min": 15, "questions_min": 
 ## 5. Module de vérification (domaine)
 
 1. Propose le ou les modules selon les sources et les formats d'examen :
-   - `calcul-sympy` : il y a des calculs à refaire (maths, physique, optimisation, probabilités…) ;
-   - `sources` : contenu surtout de cours, de définitions, de raisonnements rédigés ; **toujours utile** en complément.
-   Les modules `code-python`, `sql`, `quantique` ne sont pas encore disponibles : si la matière en relève, dis-le et prends `sources` (+ `calcul-sympy` si pertinent) en attendant.
+   - `calcul-sympy` (fourni) : il y a des calculs à refaire (maths, physique, optimisation, probabilités…) ;
+   - `sources` (fourni) : contenu surtout de cours, de définitions, de raisonnements rédigés ; **toujours utile** en complément ;
+   - un module **créé à la demande** quand la matière a ses propres outils (code, SQL, graphes, statistiques, apprentissage, logique, quantique, optimisation… ou un nom libre) : `./suivi domaine proposer` donne des indices tirés des sources, `./suivi domaine catalogue` le catalogue (non exhaustif). Il se crée après l'installation (point 2bis).
 2. Après confirmation : `python3 "${CLAUDE_PLUGIN_ROOT}/tools/installer.py" . --domaine <m1,m2>` (installe aussi les dépendances).
+2bis. Module créé à la demande retenu : suis `/revision:domaine NOM` §2 à §3 (création, puis agent `revision:module-maker` lancé **en arrière-plan** pendant les étiquettes et les conventions ; ses conventions rejoignent la validation du point 4).
 3. **Étiquettes de notions** : à partir des plans des cours (`./doc toc <alias>`), propose 10 à 30 étiquettes courtes (minuscules, tirets : `dominance-pareto`, `crowding-distance`, `nsga-ii`…), chacune rattachée à une notion du cours. Fais valider la liste (« Valider » / « Je modifie »), puis écris-la dans `domaine/etiquettes.txt`, une par ligne, en gardant la ligne de commentaire du haut.
 4. **Conventions** (avant toute fiche ou corrigé, pour qu'ils partent de conventions validées) :
    - lance l'agent `revision:auditeur` : « Mode conventions : complète domaine/conventions.md à partir des cours du projet. » (5 à 10 minutes ; annonce-le) ;

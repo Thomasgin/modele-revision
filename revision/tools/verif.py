@@ -8,7 +8,8 @@
   ./verif --tous …                 auteur et relecteur
 
 Chaque script tourne depuis la racine du projet, avec le Python du venv, et peut importer directement
-les bibliothèques du domaine (domaine/lib/) et les modules de scripts/ (PYTHONPATH).
+les bibliothèques du domaine (domaine/lib/), les modules de scripts/ et l'aide aux figures du plugin
+(revision/lib/figures.py) (PYTHONPATH).
 Un script réussit s'il se termine sans erreur. Il est signalé « sans assert » s'il ne contient aucun assert
 ni appel à verifier() : il ne vérifie alors rien (docs/methode.md §4).
 Code de sortie : 0 si tout passe, 1 sinon.
@@ -23,7 +24,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from commun import Projet, die, lire_texte  # noqa: E402
+from commun import PLUGIN, Projet, die, lire_texte  # noqa: E402
 
 
 def nb_controles(f: Path) -> int:
@@ -73,7 +74,7 @@ def main():
         print("aucun script à lancer")
         return
     env = dict(os.environ, PYTHONUTF8="1",
-               PYTHONPATH=os.pathsep.join([str(P.root / "domaine" / "lib"), str(P.root / "scripts"),
+               PYTHONPATH=os.pathsep.join([str(P.root / "domaine" / "lib"), str(P.root / "scripts"), str(PLUGIN / "lib"),
                                            os.environ.get("PYTHONPATH", "")]).rstrip(os.pathsep))
     echecs = sans = 0
     for f in fichiers:

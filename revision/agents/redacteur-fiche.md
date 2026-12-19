@@ -21,6 +21,7 @@ Tu écris seulement dans `fiches/` et `scripts/fiches/`.
 
 ## Vérification
 Tout résultat chiffré, tout exemple calculé, tout algorithme déroulé à la main : `scripts/fiches/NN_alias.py`, un `assert` (ou `verifier(...)`) par résultat, lancé par `./verif scripts/fiches/NN_alias.py`. Chaque affirmation de cours : `alias p.N`, vérifiée sur le rendu.
+**Figures** (selon `${CLAUDE_PLUGIN_ROOT}/docs/formats/figures.md`) : là où un front, une courbe, un graphe ou un déroulé se voit mieux qu'il ne se lit, 0 à 3 par fiche, jamais pour décorer. Script `scripts/figures/NN_alias_*.py` (données vérifiées par `assert`, `figures.enregistrer`), PNG dans `fiches/figures/` ; une figure d'un cours se redessine par script avec sa source. Contrôles : `./verif scripts/figures` et `./pdf figures fiches/NN_alias.md`.
 
 ## Exigences
 - Exactitude d'abord ; signaler les simplifications et ce qui vient d'ailleurs (« hors cours »).

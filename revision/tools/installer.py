@@ -23,12 +23,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from commun import PLUGIN, TYPES, die, ecrire_texte, jload, jsave, lire_texte  # noqa: E402
 
 MODELES = PLUGIN / "modeles"
-DEPENDANCES = ["pymupdf", "pillow", "pytest", "python-docx", "python-pptx"]
+DEPENDANCES = ["pymupdf", "pillow", "pytest", "python-docx", "python-pptx",
+               "matplotlib", "networkx", "schemdraw"]          # les trois derniers : figures des documents
 DOMAINES = PLUGIN / "domaines"
 DOSSIERS = ["depot/originaux", "sources/txt", "sources/pages", "domaine", "fiches", "corriges", "qcm",
             "exercices", "questions-cours", "oral", "scripts", "journal/audits", "journal/corrections",
             "journal/revues", "journal/analyses", "journal/apercus", "latex/fiches", "latex/corriges",
-            "scripts/fiches", "scripts/qcm", "scripts/exercices", "journal/brouillons", "journal/examens", "oral/figures", "scripts/oral", "journal/oraux"] + [f"sources/{t['dossier']}" for t in TYPES.values()]
+            "scripts/fiches", "scripts/qcm", "scripts/exercices", "journal/brouillons", "journal/examens", "oral/figures", "scripts/oral", "journal/oraux",
+            "fiches/figures", "corriges/figures", "exercices/figures", "scripts/figures", "domaine/lib", "domaine/exemples"] + [f"sources/{t['dossier']}" for t in TYPES.values()]
 
 SH = """#!/usr/bin/env sh
 # Script d'appel du plugin revision : ./{nom} <commande> …  (./{nom} -h). Écrit par installer.py.
@@ -94,7 +96,8 @@ def installer_domaines(root: Path, noms: list[str]) -> list[str]:
     for n in noms:
         src = DOMAINES / n
         if not (src / "domaine.json").exists():
-            die(f"module de domaine inconnu {n!r} — disponibles : {', '.join(sorted(p.name for p in DOMAINES.iterdir() if p.is_dir()))}")
+            die(f"{n!r} n'est pas un module fourni ({', '.join(sorted(p.name for p in DOMAINES.iterdir() if (p / 'domaine.json').exists()))}) : "
+                f"les autres se créent à la demande, ./suivi domaine ajouter {n}")
         m = jload(src / "domaine.json", {})
         if n not in cfg["modules"]:
             cfg["modules"].append(n)

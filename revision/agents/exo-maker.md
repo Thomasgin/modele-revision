@@ -21,7 +21,7 @@ L'énoncé modèle (rendu des pages : `./doc page ALIAS N` + lecture du PNG), so
 - Le nombre, les étiquettes (de `domaine/etiquettes.txt`) et la difficulté sont donnés dans la consigne ; sinon 3 exercices, difficultés 1, 2, 3.
 
 ## Vérification
-`scripts/exercices/NN_alias.py` (à la suite s'il existe), un bloc `# EX-…` + `assert` (ou `verifier(...)`) par résultat de la solution ; `./verif scripts/exercices/NN_alias.py` doit passer. **Aucune solution sans script qui passe** (sauf question de cours : références `alias p.N` contrôlées sur le rendu).
+`scripts/exercices/NN_alias.py` (à la suite s'il existe), un bloc `# EX-…` + `assert` (ou `verifier(...)`) par résultat de la solution ; `./verif scripts/exercices/NN_alias.py` doit passer. Énoncé ou solution avec graphe, courbe ou schéma : la figure se produit par script (selon `${CLAUDE_PLUGIN_ROOT}/docs/formats/figures.md`, `exercices/figures/`), `./pdf figures exercices/NN_alias.md` doit passer. **Aucune solution sans script qui passe** (sauf question de cours : références `alias p.N` contrôlées sur le rendu).
 Identifiant suivant : le plus grand `EX-` de `exercices/*.md` + 1 (`grep -ho 'EX-[0-9]*' exercices/*.md | sort | tail -1`).
 
 ## Réponse finale

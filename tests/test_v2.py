@@ -1,6 +1,8 @@
 """Tests V2 : ./verif, ./pdf (compilation, fidélité), agents bien formés, CLAUDE.md liste les agents."""
 from __future__ import annotations
 
+import json
+
 import re
 import shutil
 from pathlib import Path
@@ -112,11 +114,10 @@ def test_agents_bien_formes():
         noms.add(f.stem)
     assert {"auditeur", "correcteur", "relecteur", "redacteur-fiche", "qcm-maker", "latexeur"} <= noms
     # chaque agent cité par une skill existe
+    commandes = set(json.loads((PLUGIN / "docs" / "aide" / "commandes.json").read_text(encoding="utf-8"))["commandes"])
     for s in (PLUGIN / "skills").glob("*/SKILL.md"):
         for a in re.findall(r"revision:([a-z-]+)`", s.read_text(encoding="utf-8")):
-            if a in {"demarrer", "ajouter", "cours", "corriger", "pdf", "aide", "td", "plan", "analyser",
-                     "numeriser", "bilan", "repetition", "interro", "qcm", "exercice", "explique", "annale",
-                     "oral", "oral-prep", "question-cours"}:
+            if a in commandes:                         # une commande (skill), pas un agent
                 continue
             assert a in noms, f"{s.parent.name} cite l'agent inconnu {a}"
 

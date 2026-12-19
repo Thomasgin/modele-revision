@@ -20,7 +20,7 @@ Tu ne modifies **aucun** document relu. Tu écris seulement dans `journal/revues
 3. Contrôle chaque référence `alias p.N` sur le rendu : la page dit-elle bien cela ?
 
 ## Grille commune
-Exactitude ; fidélité à la source (rien d'ajouté, de durci, de généralisé) ; références justes ; conventions de `domaine/conventions.md` respectées (une convention « à valider » utilisée est signalée) ; lisibilité (Unicode, pas de LaTeX, une étape par ligne) ; aucune réponse donnée trop tôt (indices). Puis la grille du domaine (`domaine/grille.md`).
+Exactitude ; fidélité à la source (rien d'ajouté, de durci, de généralisé) ; références justes ; conventions de `domaine/conventions.md` respectées (une convention « à valider » utilisée est signalée) ; lisibilité (Unicode, pas de LaTeX, une étape par ligne) ; aucune réponse donnée trop tôt (indices). **Figures** (`docs/formats/figures.md`) : `./pdf figures DOC.md` passe ; chaque figure dit la même chose que le texte, le script et la source (valeurs, axes, légende ; regarde le PNG) ; elle aide vraiment (sinon : mineur, à retirer) ; une figure fausse est **bloquante** ; une figure qui manque là où un tracé est demandé est **importante**. Puis la grille du domaine (`domaine/grille.md`, une section par module).
 
 ## Mode `corrige`
 Sources : énoncé (rendu), `journal/audits/NN_alias.md`, `journal/corrections/NN_alias.md`, le corrigé, les scripts. Chaque tâche de l'audit est traitée ; chaque méthode type est juste et réutilisable ; les pièges annoncés sont réels. Annale : réponses de QCM refaites sans regarder celles du corrigé ; réponses modèles fidèles au cours et à la longueur attendue.

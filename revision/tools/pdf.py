@@ -3,12 +3,16 @@
 
   ./pdf compiler latex/fiches/04_moo-intro.tex
         LuaLaTeX (latexmk), préambule commun du plugin trouvé automatiquement ; nettoie les fichiers auxiliaires.
-        Affiche OK + nombre de pages, ou les erreurs du journal. Signale les débordements (overfull) > 10 pt.
+        Affiche OK + nombre de pages, ou les erreurs du journal. Signale les débordements (overfull) > 10 pt, avec leur ligne dans le .tex.
   ./pdf fidelite fiches/04_moo-intro.md latex/fiches/04_moo-intro.pdf
         Le PDF dit-il la même chose que le .md ? Contrôles : chaque titre présent et dans l'ordre ; chaque
         référence « alias p.N » présente ; mots du .md retrouvés dans le PDF (≥ 97 %) ; nombres du .md retrouvés.
+        Chaque figure du .md (![légende](chemin)) doit aussi être dans le PDF (nombre d'images).
         Code 1 si un contrôle échoue. Le .md reste la référence : on corrige le .tex, jamais l'inverse.
-  ./pdf apercu latex/fiches/04_moo-intro.pdf [1-3] [-r 70]
+  ./pdf figures fiches/04_moo-intro.md
+        Figures d'un document (docs/formats/figures.md) : légende non vide, PNG présent, produit par un script
+        (marque de figures.enregistrer) qui existe encore. Code 1 sinon.
+  ./pdf apercu latex/fiches/04_moo-intro.pdf [1-3 | 4,8,9] [-r 70]
         Rend des pages en PNG dans journal/apercus/ pour les regarder.
   ./pdf etat
         Les .md de fiches/ et corriges/ qui ont un PDF, et ceux dont le PDF est plus ancien que le .md.
@@ -33,6 +37,61 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from commun import PLUGIN, Projet, die, lire_texte  # noqa: E402
 import diaporama  # noqa: E402
+
+sys.path.insert(0, str(PLUGIN / "lib"))
+import figures  # noqa: E402
+
+IMG = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)\)")
+
+
+def images_md(md: str) -> list[tuple[str, str]]:
+    """(légende, chemin) des figures d'un .md, hors blocs de code."""
+    out, dans_code = [], False
+    for ln in md.splitlines():
+        if ln.startswith("```") or ln.startswith("~~~"):
+            dans_code = not dans_code
+        elif not dans_code:
+            out += [(m.group(1).strip(), m.group(2)) for m in IMG.finditer(ln)]
+    return out
+
+
+def controler_figures(md_p: Path, root: Path) -> tuple[list[str], list[str]]:
+    """(problèmes, lignes OK) pour les figures d'un document."""
+    pbs, ok = [], []
+    for leg, chemin in images_md(lire_texte(md_p)):
+        f = (md_p.parent / chemin)
+        if not leg:
+            pbs.append(f"{chemin} : légende vide (![légende](chemin))")
+        if not f.exists():
+            pbs.append(f"{chemin} : fichier introuvable")
+            continue
+        if f.suffix.lower() != ".png":
+            pbs.append(f"{chemin} : PNG attendu (produit par script avec figures.enregistrer)")
+            continue
+        m = figures.lire_marque(f)
+        if not m["script"]:
+            pbs.append(f"{chemin} : figure non marquée — elle doit être produite par un script (figures.enregistrer)")
+        elif not (root / m["script"]).exists():
+            pbs.append(f"{chemin} : script {m['script']} introuvable (la figure ne peut plus être refaite)")
+        else:
+            ok.append(f"{chemin} ← {m['script']}" + (f" (d'après {m['source']})" if m["source"] else ""))
+    return pbs, ok
+
+
+def cmd_figures(P: Projet, a):
+    md_p = Path(a.md)
+    if not md_p.exists():
+        die(f"introuvable : {a.md}")
+    pbs, ok = controler_figures(md_p, P.root)
+    for x in ok:
+        print("OK", x)
+    for x in pbs:
+        print("✗", x)
+    n = len(images_md(lire_texte(md_p)))
+    if pbs:
+        print(f"FIGURES : À CORRIGER ({len(pbs)} problème(s) pour {n} figure(s))")
+        sys.exit(1)
+    print(f"FIGURES : OK ({n} figure(s))")
 
 SEUIL_MOTS = 0.97
 REF = re.compile(r"\b([a-z0-9][a-z0-9-]*) p\.\s?(\d+(?:\s?[-–]\s?\d+)?)")
@@ -66,13 +125,15 @@ def cmd_compiler(P: Projet, a):
         print("ÉCHEC de la compilation :")
         print("  " + "\n  ".join(erreurs or (r.stdout + r.stderr).strip().splitlines()[-15:]))
         sys.exit(1)
-    over = [float(x) for x in re.findall(r"Overfull \\hbox \(([\d.]+)pt too wide\)", journal)]
-    gros = [x for x in over if x > 10]
+    gros = [(float(x), lig) for x, lig in
+            re.findall(r"Overfull \\hbox \(([\d.]+)pt too wide\)[^\n]*?lines? (\d+)", journal) if float(x) > 10]
     with pymupdf().open(pdf) as d:
         n = d.page_count
     print(f"OK {pdf.relative_to(P.root).as_posix() if P.root in pdf.parents else pdf} ({n} page(s))")
     if gros:
-        print(f"! {len(gros)} débordement(s) de plus de 10 pt (max {max(gros):.1f} pt) : à corriger dans le .tex")
+        print(f"! {len(gros)} débordement(s) de plus de 10 pt : à corriger dans le .tex")
+        for x, lig in gros[:10]:
+            print(f"  {x:.1f} pt à la ligne {lig} de {tex.name}")
     for ln in journal.splitlines():
         if "Missing character" in ln:
             print("! caractère absent de la police : " + ln.strip()[:120])
@@ -137,6 +198,7 @@ def cmd_fidelite(P: Projet, a):
         flags = pymupdf().TEXT_DEHYPHENATE
         pdf = norm("\n".join(pg.get_text("text", flags=flags) for pg in d))
     pdf_c = compact(pdf)
+    pdf_sc = re.sub(r"\d", "", pdf_c)
     problemes = []
 
     # 1. titres, dans l'ordre
@@ -146,6 +208,8 @@ def cmd_fidelite(P: Projet, a):
         if not c:
             continue
         k = pdf_c.find(c, pos)
+        if k < 0 and re.sub(r"\d", "", c) and re.sub(r"\d", "", c) in pdf_sc:
+            continue                     # indice et exposant empilés (x₁² lu « x21 ») : présent, ordre non contrôlé
         if k < 0:
             if pdf_c.find(c) >= 0:
                 desordre.append(t)
@@ -186,7 +250,16 @@ def cmd_fidelite(P: Projet, a):
     if absents_n:
         problemes.append(f"nombre(s) du .md absents du PDF : {', '.join(absents_n[:20])}")
 
-    # 5. ajout de contenu
+    # 5. figures
+    n_md = len(images_md(lire_texte(md_p)))
+    if n_md:
+        with pymupdf().open(pdf_p) as d:
+            n_pdf = sum(len(pg.get_images(full=True)) for pg in d)
+        print(f"figures : {min(n_pdf, n_md)}/{n_md} dans le PDF")
+        if n_pdf < n_md:
+            problemes.append(f"{n_md - n_pdf} figure(s) du .md absente(s) du PDF")
+
+    # 6. ajout de contenu
     pm = mots(pdf)
     md_set = set(mm) | {compact(x) for x in mm}
     en_plus = [w for w in pm if w not in md_set and compact(w) not in compact(md)]
@@ -217,8 +290,10 @@ def cmd_apercu(P: Projet, a):
     with pymupdf().open(pdf) as d:
         n = d.page_count
         if a.pages:
-            x, _, y = a.pages.partition("-")
-            pages = range(int(x), int(y or x) + 1)
+            pages = []                                   # « 4 », « 8-9 », « 4,8,9 », « 2,5-7 »
+            for morceau in a.pages.split(","):
+                x, _, y = morceau.strip().partition("-")
+                pages += range(int(x), int(y or x) + 1)
         else:
             pages = range(1, min(n, 3) + 1)
         for k in pages:
@@ -270,6 +345,7 @@ def main():
     s = sp.add_parser("apercu"); s.add_argument("pdf"); s.add_argument("pages", nargs="?")
     s.add_argument("-r", type=int, default=70); s.set_defaults(f=cmd_apercu)
     sp.add_parser("etat").set_defaults(f=cmd_etat)
+    s = sp.add_parser("figures"); s.add_argument("md"); s.set_defaults(f=cmd_figures)
     s = sp.add_parser("diaporama"); s.add_argument("action", choices=["controler", "construire"]); s.add_argument("md")
     s.add_argument("-o"); s.set_defaults(f=cmd_diaporama)
     a = ap.parse_args()

@@ -1,6 +1,6 @@
 # Modèle de révision — document de conception
 
-> Version 0.8 · 2026-12-19 · statut : **V5 construite et testée** (agent `oral-maker`, `/revision:oral-prep`, `/revision:oral`, `./pdf diaporama` et le contrôle `.pptx` ↔ `.md`, `./suivi oral temps`, plan à dates d'épreuve, 35 tests automatiques ; dans `essais/v1`, un oral NSGA-II préparé, relu deux fois et approuvé, son diaporama généré et fidèle, et une répétition complète devant le jury) ; prochaine étape : V6
+> Version 0.9 · 2026-12-19 · statut : **V5.1 construite et testée** (oral sans annexe ni références sauf demande, design par défaut ou modèle `.pptx` ; modules de vérification créés à la demande depuis un catalogue ou sous un nom libre : agent `module-maker`, `/revision:domaine`, `./suivi domaine` ; figures dans tous les documents : `lib/figures.py`, `./pdf figures`, figures comptées par `./pdf fidelite` ; 47 tests automatiques ; dans `essais/v1`, les modules `optimisation` et `geometrie-plane` construits et prêts, une fiche (3 figures) et un corrigé (5 figures) relus et compilés en PDF fidèles) ; V6 abandonnée
 > Changements depuis la 0.1 : plugin renommé `revision` ; permissions limitées aux originaux (§4.1) ; plages d'`id` rééquilibrées (§4.3) ; Markdown par défaut, PDF à la demande ; diaporama de l'oral intégré ; dépôt versionné avec git ; étapes de construction rendues indépendantes (§11) ; skill d'aide `/revision:aide` (§6.5) ; compatibilité Windows et question du système dans `/revision:demarrer` (§3.4, §9), Windows reporté en V7 ; numérisation des manuscrits passée en dernière version (V8) ; projet d'essai choisi (§12).
 > Origine : l'environnement « info Quantique » (`~/ING3/info Quantique`), généralisé à toute matière et tout type d'examen.
 > Forme retenue : un **plugin Claude Code** (le moteur) + un **dossier par matière** (les données).
@@ -96,7 +96,7 @@ Trois principes, repris tels quels :
 revision/
   .claude-plugin/plugin.json        { "name": "revision", "version": "…", "description": "…" }
   agents/                           11 agents (§5)
-  skills/                           20 skills (§6), chacune skills/<nom>/SKILL.md
+  skills/                           20 skills construites, 21 prévues (§6), chacune skills/<nom>/SKILL.md
   hooks/hooks.json                  SessionStart : résumé ./suivi etat + J-n avant l'examen + rappel de /revision:aide
   tools/
     doctool.py                      ./doc  : lecture de toutes les sources (§4)
@@ -106,8 +106,12 @@ revision/
     pdf.py                          ./pdf : compilation, fidélité PDF ↔ .md et .pptx ↔ .md, aperçu (V2, V5)
     diaporama.py                    oral/diaporama.md → .pptx (python-pptx), contrôle, fidélité (via ./pdf)
     oral.py                         questions du jury, temps de parole (via ./suivi)
+    domaines.py                     modules de vérification : catalogue, proposition, création à la demande (./suivi domaine, V5.1)
     agents_table.py                 génère le tableau des agents pour CLAUDE.md
     aide.py                         liste des commandes pour /revision:aide, tirée des SKILL.md ; --verifier
+  lib/
+    figures.py                      aide commune aux scripts de figures (style, enregistrement marqué), importable par ./verif (V5.1)
+  domaines/                         modules fournis (calcul-sympy, sources) + catalogue.json des modules créés à la demande (§8)
   latex/
     preambule-revision.tex          préambule commun des PDF (LuaLaTeX, unicode-math)
   docs/
@@ -148,7 +152,7 @@ Les agents lisent dans cet ordre : `CLAUDE.md` du projet → `methode.md` → le
 
 Le plugin doit marcher de la même façon sous **Linux** (machine actuelle) et sous **Windows 10/11**.
 
-> **Calendrier** : la conception et la construction se font d'abord entièrement sous Linux (V0 à V6). Le portage et les essais sur le PC Windows de l'utilisateur viennent ensuite (V7). La numérisation des manuscrits vient en dernier (V8) et se teste directement sur les deux systèmes. En attendant, les règles ci-dessous (Python seul, `pathlib`, UTF-8, bibliothèques à la place des programmes Linux) sont **appliquées dès V0**, pour que le portage n'oblige pas à réécrire les outils. Le système est demandé par `/revision:demarrer` (§9) et noté dans `projet.json` (`"systeme": "linux" | "windows"`). macOS n'est pas visé ; il suivrait le chemin Linux, sans être testé.
+> **Calendrier** : la conception et la construction se font d'abord entièrement sous Linux (V0 à V5.1). Le portage et les essais sur le PC Windows de l'utilisateur viennent ensuite (V7). La numérisation des manuscrits vient en dernier (V8) et se teste directement sur les deux systèmes. En attendant, les règles ci-dessous (Python seul, `pathlib`, UTF-8, bibliothèques à la place des programmes Linux) sont **appliquées dès V0**, pour que le portage n'oblige pas à réécrire les outils. Le système est demandé par `/revision:demarrer` (§9) et noté dans `projet.json` (`"systeme": "linux" | "windows"`). macOS n'est pas visé ; il suivrait le chemin Linux, sans être testé.
 
 **Principe : tout le moteur en Python, rien qui dépende d'un shell.**
 - Les outils (`doctool.py`, `suivi.py`, `numerise.py`, `fidelite.py`, `aide.py`, `diaporama.py`…) sont écrits en Python 3.11 ou plus récent, avec `pathlib` pour tous les chemins. Aucun chemin n'est écrit à la main avec `/` ou `\`.
@@ -297,6 +301,7 @@ Fichiers dérivés toujours nommés `NN_alias` (règle actuelle, inchangée).
 | `exo-maker` | sonnet / **high** | Exercices inédits sur le modèle des TD et des annales, indices gradués, solution vérifiée. | `exercices/`, `scripts/exercices/` |
 | `cours-maker` *(nouveau)* | sonnet / high | Banque de **questions de cours** avec une **grille d'attendus** par question (points clés, mots-clés, structure, barème), tirée des fiches et des annales. | `questions-cours/` |
 | `oral-maker` *(nouveau)* | opus / high | Préparation de l'oral selon les consignes : plan, fil conducteur, questions probables du jury avec réponses, pièges de compréhension. **Diaporama** : `oral/diaporama.md`, une diapositive par section (titre, 3 à 5 points, figure éventuelle, notes de l'orateur), au format de `docs/formats/diaporama.md`. | `oral/` |
+| `module-maker` *(V5.1)* | sonnet / high | Construit un module de vérification créé à la demande : bibliothèque d'aide, exemple vérifié (autre voie + cas limite), conventions (à valider) et grille du relecteur, d'après les cours. | `domaine/lib/`, `domaine/exemples/`, sections `module:NOM` |
 | `transcripteur` *(nouveau)* | **opus / high** | Transcrit fidèlement des manuscrits (photos, scans) en Markdown, avec les zones de doute marquées (§7). | `sources/numerises/`, `journal/transcriptions/` |
 | `latexeur` | **sonnet** / medium | **Seulement si un PDF est demandé.** Réécrit à l'identique un `.md` validé en LaTeX et compile. Le contrôle de fidélité `fidelite.py` est obligatoire. | `latex/` |
 
@@ -347,6 +352,7 @@ Fichiers dérivés toujours nommés `NN_alias` (règle actuelle, inchangée).
 | `/revision:cours` | redacteur-fiche → relecteur (fiche) → qcm-maker → relecteur (qcm). Inclut cours-maker si `questions-cours` fait partie des formats. |
 | `/revision:corriger` | auditeur → correcteur → relecteur (2 tours au plus). Le corrigé est caché. Il marche aussi pour une annale. |
 | `/revision:oral-prep` | oral-maker → relecteur (y compris le diaporama) → `diaporama.py` → contrôle `fidelite.py` (`.pptx` ↔ `.md`). Le `.pptx` est produit par défaut, puisque c'est l'outil de l'oral. |
+| `/revision:domaine` | catalogue + `./suivi domaine proposer` → choix de l'utilisateur → `./suivi domaine ajouter` (squelette, `pip`) → module-maker → `./suivi domaine pret` → conventions à valider. Aussi depuis `/revision:demarrer`. |
 | `/revision:pdf` *(nouveau)* | À la demande : latexeur → compilation → `fidelite.py` sur un ou plusieurs produits **déjà relus** (`/revision:pdf fiches/03_alias.md`, `/revision:pdf corriges`). Si `pdf: true` dans `projet.json`, les skills de production l'appellent d'elles-mêmes en fin de chaîne. |
 
 Toutes les skills de production acceptent une langue (« en anglais ») ; sans précision, elles suivent `langue_sortie` (§4.2).
@@ -523,17 +529,38 @@ domaine/
   exemples/           un exercice type vérifié, pour montrer aux agents comment faire
 ```
 
-| Module fourni | Vérification | Pour |
+**Modules fournis** (dans le plugin, `revision/domaines/<nom>/`) :
+
+| Module | Vérification | Pour |
 |---|---|---|
-| `calcul-sympy` | scripts sympy/numpy, `assert` avec égalité robuste | maths, physique, signal, probabilités, finance |
-| `quantique` | `qlib.py` actuel + conventions + grille du relecteur quantique | informatique quantique (repris de l'environnement actuel) |
-| `code-python` | exécution et `pytest` | algorithmique, programmation, data |
-| `sql` | requêtes exécutées sur une base SQLite d'exemple | bases de données |
-| `sources` | **chaque affirmation rattachée à une page** ; le relecteur contrôle sur le rendu | droit, gestion, histoire, biologie, langues, culture générale |
+| `calcul-sympy` ✅ | scripts sympy/numpy, `assert` avec égalité robuste | maths, physique, signal, probabilités, finance |
+| `sources` ✅ | **chaque affirmation rattachée à une page** ; le relecteur contrôle sur le rendu | droit, gestion, histoire, biologie, langues, culture générale |
+
+**Modules créés à la demande** (V5.1). Les autres modules ne sont pas écrits d'avance. Un **catalogue non exhaustif** (`revision/domaines/catalogue.json`) les énumère : nom, matières et mots-clés, façon de vérifier, bibliothèques `pip`. `/revision:demarrer` (ou `/revision:domaine` en cours de projet) propose le ou les modules qui vont avec la matière, d'après les sources. Une fois le choix confirmé, le module est **créé dans le projet** (`domaine/`) : squelette commun, dépendances installées dans le `venv/` du projet, puis bibliothèque d'aide, conventions, grille du relecteur et exemple vérifié, écrits pour cette matière. Le module est validé quand son exemple passe `./verif`. Une matière absente du catalogue reçoit un module au nom libre, créé de la même façon.
+
+| Au catalogue (exemples) | Vérification | Pour |
+|---|---|---|
+| `quantique` | simulation numpy d'états et de circuits (vecteurs d'état, portes, mesures), conventions d'ordre des qubits | informatique quantique |
+| `code-python` | exécution et `pytest` ; complexité mesurée quand l'énoncé en parle | algorithmique, programmation, structures de données |
+| `sql` | requêtes exécutées sur une base SQLite d'exemple, résultat comparé | bases de données |
+| `optimisation` | `scipy.optimize`, PuLP ; métaheuristiques à graine fixée, sur plusieurs graines | recherche opérationnelle, optimisation, métaheuristiques |
+| `graphes` | `networkx` : déroulé à la main refait étape par étape | théorie des graphes, réseaux |
+| `statistiques` | `scipy.stats`, `statsmodels`, contrôle par simulation Monte-Carlo | statistiques, économétrie |
+| `apprentissage` | `numpy`, `pandas`, `scikit-learn` : calcul à la main comparé à la bibliothèque | apprentissage automatique, science des données |
+| `logique` | `sympy.logic`, `z3-solver`, automates | logique, langages formels, automates |
+
+Seulement des bibliothèques Python installables par `pip`, sans compilateur ni serveur, pour fonctionner aussi sous Windows (V7) ; un autre langage (C, Java…) demanderait un compilateur installé et ne vient que sur demande.
 
 - Un projet peut combiner plusieurs modules (par exemple `calcul-sympy` + `sources`).
 - `/revision:demarrer` propose le module à partir des sources et tu le confirmes.
 - **Conventions** : au démarrage, l'`auditeur` repère les conventions apparentes dans les cours (notation, ordre, unités) et les inscrit dans `conventions.md`, **marquées « à valider »**. Tu les valides. Ce sont elles qui ont évité les pièges sur l'ordre des qubits et sur la CNOT.
+
+### Figures dans les documents (capacité commune, V5.1)
+
+Fiches, corrigés, exercices, examens blancs et oral peuvent contenir des figures (courbes, graphes, arbres, schémas, circuits), **seulement quand elles aident à comprendre**, jamais pour décorer.
+- **Produites par script, jamais à la main** : `scripts/figures/` (ou `scripts/oral/`), PNG dans le dossier `figures/` du document (`fiches/figures/`, `corriges/figures/`…), intégrées par `![légende](figures/x.png)`. Les données viennent des calculs vérifiés (asserts) ; une figure reprise d'un cours cite sa page (`alias p.N`) et est redessinée par script, pas copiée.
+- **Outils `pip` seulement** (Windows compris) : matplotlib (courbes, histogrammes, nuages, fronts), networkx + matplotlib (graphes, arbres, déroulés pas à pas), schemdraw (schémas électriques, schémas-blocs). Mermaid et Graphviz, qui demandent un programme hors de Python, sont écartés. Un module de matière ajoute ses tracés (circuits pour `quantique`, graphes pour `graphes`…). Une aide commune (`revision/tools/figures.py` : style, taille, police, enregistrement) donne le même rendu partout.
+- **Contrôles** : `./verif scripts/figures` ; le relecteur compare chaque figure à son script et à la source ; le latexeur l'intègre (`\includegraphics`) ; `./pdf fidelite` contrôle que chaque image du `.md` est dans le PDF ; une figure sans légende ou sans script est refusée.
 
 ---
 
@@ -597,7 +624,8 @@ domaine/
 | V3 ✅ | Skills d'apprentissage reprises (`td`, `exercice`, `explique`, `interro`, `qcm`, `repetition`, `bilan`) | Une séance de chaque, enregistrée par `./suivi` |
 | V4 ✅ | Examen : `analyste-examen`, `/revision:analyser`, `/revision:annale`, `cours-maker`, `/revision:question-cours`, `/revision:plan` | Un examen blanc corrigé selon le barème |
 | V5 ✅ | Oral : `oral-maker`, `diaporama.py` + fidélité `.pptx`, `/revision:oral-prep`, `/revision:oral` | Un diaporama généré et contrôlé, une simulation de jury complète |
-| V6 | Module `quantique` extrait de qlib ; essai sur une copie du projet quantique (sans toucher l'original) | Mêmes résultats que l'environnement actuel sur un TD |
+| V5.1 ✅ | Suite de V5 : **oral** sans annexe ni diapositive de références sauf demande, design par défaut ou modèle `.pptx` de l'utilisateur ; **modules de vérification à la demande** : catalogue non exhaustif (`domaines/catalogue.json`), création d'un module dans le projet (squelette, dépendances `pip` dans le `venv`, bibliothèque, conventions, grille, exemple vérifié), proposée par `/revision:demarrer` d'après la matière et par `/revision:domaine` en cours de projet, seuls `calcul-sympy` et `sources` restant fournis ; **figures dans tous les documents** (§8, scripts `pip`, contrôle de fidélité des images) | Dans `essais/v1`, le module `optimisation` proposé d'après les sources, créé, et son exemple passe `./verif` ; un module hors catalogue créé de même ; une fiche et un corrigé avec figures, relus et compilés en PDF fidèle ; tests automatiques (oral, création des modules, figures) |
+| ~~V6~~ | ~~Essai sur une copie du projet quantique~~ : abandonné, il n'ajoutait rien au plugin (`quantique` est au catalogue comme les autres) | — |
 | V7 | **Windows** : transfert du plugin sur le PC Windows, scripts `doc.cmd`/`suivi.cmd`, contrôle `./doc environnement` pour Windows, points à vérifier du §3.4 | Le projet d'essai rejoué sous Windows de bout en bout (démarrage, production, une séance d'entraînement) avec les mêmes résultats que sous Linux |
 | V8 | **Numérisation des manuscrits** (dernière version) : `numerise.py`, `transcripteur`, mode transcription, `/revision:numeriser`, `ecriture.md` | Trois pages manuscrites réelles transcrites et validées, sous Linux puis sous Windows |
 
@@ -606,7 +634,7 @@ domaine/
 Chaque étape se teste sur un **petit projet d'essai** (une matière courte, quelques pages) avant de passer à la suivante, sous Linux. Windows est traité à part, en V7 ; la numérisation, construite en dernier (V8), est testée sous les deux systèmes.
 
 **Pourquoi la numérisation en dernier** : c'est la partie la plus incertaine (lecture de l'écriture par le modèle) et la seule qui demande des documents que le projet d'essai n'a pas encore. Le reste du modèle n'en dépend pas : tant qu'elle n'existe pas, les manuscrits déposés restent dans `depot/` et sont signalés (règle des étapes pas encore construites, ci-dessus).
-Le projet `~/ING3/info Quantique` **n'est pas modifié** : il sert de référence de comparaison (V6).
+Le projet `~/ING3/info Quantique` **n'est pas modifié** : il a servi de modèle à la généralisation. L'essai de comparaison prévu en V6 est abandonné : il n'ajoutait rien au plugin.
 **Constats de V1** (intégrés au code) :
 - **Avant `/revision:demarrer`** : `python3 ~/modele-revision/nouveau_projet.py DOSSIER --depuis DOCUMENTS` crée le dossier, copie les documents dans `depot/` (sous-dossiers conservés : `cours/`, `td/`… aident à proposer le type) et active le plugin pour ce seul dossier. On ouvre ensuite Claude dans DOSSIER.
 - **Permissions** : l'installateur **fusionne** les règles `Edit(...)` du modèle dans `.claude/settings.json` (créé par l'activation du plugin) sans toucher au reste. Une règle `Edit(...)` refusée bloque aussi l'outil `Write` sur le même chemin (vérifié en V1), d'où le critère de fin tenu sans règle `Write(...)`.
@@ -649,6 +677,13 @@ Le projet `~/ING3/info Quantique` **n'est pas modifié** : il sert de référenc
 - **Jury** : banque `oral/questions.json` (15 à 30 questions typées, attendus pondérés, relances), tirée par `./suivi tirer --banque oral` ; une ou deux questions tirées de la présentation ; notation par attendus (≥ 80 % = 1, ≥ 40 % = 0,5) et présentation notée sur les critères des consignes, enregistrée en `kind oral`.
 - **Planning** : une épreuve a sa propre date (`avant`) ; l'oral du 2027-01-18 passe avant l'écrit du 2027-01-20 (défaut trouvé : le plan ne connaissait que la date de l'examen). `oral-prep` en tête, questions et deux répétitions à la fin, pas d'examen blanc écrit pour un examen seulement oral ; `plan fait` cherche d'abord l'action exacte (sinon `/revision:oral` cochait `oral-prep`).
 - Essais lancés depuis la session principale par des sous-agents (auteur, relecteur, étudiant) quand les sessions `claude -p` ne sont pas disponibles.
+
+**Constats de V5.1** (intégrés au code) :
+- **Proposition des modules** : `./suivi domaine proposer` compte les mots-clés du catalogue dans `sources/txt/`. À l'essai, des sous-chaînes (« arc » dans « marche », « select » partout) et des mots trop généraux (« fonction », « porte ») faussaient le classement : on compte désormais des **mots entiers**, et ces mots sont retirés du catalogue. Résultat sur `essais/v1` : `optimisation` (177) loin devant, `graphes` et `quantique` écartés. Ce n'est qu'un indice : l'utilisateur choisit.
+- **Création** : `./suivi domaine ajouter` installe les dépendances dans le `venv` du projet (scipy, pulp ; shapely pour le module libre). Le `module-maker` d'`optimisation` a cru PuLP absent parce qu'il avait essayé le `python3` du système : l'agent doit maintenant passer par `./verif` ou par `venv/bin/python`.
+- **Modules construits** : `optimisation` (dominance, fronts, crowding, hypervolume 2D, comparaison sur graines, référence exacte linéaire ; 18 contrôles) et `geometrie-plane`, nom libre d'après le cours usecase-archi (polygone, `sol2rect`, `est_valide`, objectif ; 17 contrôles ; piège trouvé : `contains` de shapely accepte un bord commun). Les conventions hors cours sont écrites comme **choix par défaut à valider**.
+- **Figures** : 3 dans la fiche, 5 dans le corrigé. La première revue des figures du corrigé a conclu **À CORRIGER** : légende qui généralisait à tort, deux tracés demandés par l'énoncé sans figure, escalier du front du mauvais côté, axe inversé contre le texte. Elle a été approuvée au second tour, avec une mention « à regarder après avoir cherché » sur une figure placée avant les questions qu'elle résout.
+- **Chaîne PDF** : figures insérées en flottants (y compris dans une puce) ; `./pdf fidelite` compte les images (3/3, 5/5). Défauts d'outils trouvés et corrigés : le titre « x₁² + x₂² » était faussement déclaré absent (indice et exposant empilés extraits « x21 ») ; `./pdf compiler` donne la ligne de chaque débordement ; `./pdf apercu` accepte une liste de pages (`4,8-9`).
 
 Le dépôt est versionné avec git : un commit par étape, une étiquette par version (`v0.1.0` pour V0…), la version de `plugin.json` alignée sur l'étiquette.
 

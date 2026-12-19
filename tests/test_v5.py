@@ -17,6 +17,8 @@ titre: Le front de Pareto en 5 minutes
 sous_titre: Essai · Optimisation
 auteurs: A & B
 duree_min: 5
+annexes: oui
+references: oui
 ---
 
 ## 1. Le problème
@@ -111,6 +113,8 @@ def test_diaporama_controle_construction_fidelite(projet):
     ("## 3. Références", "numéro attendu 3"),
     ("duree=1:30", "temps : "),
     ("(pareto p.1).\n> Transition", "alias inconnu"),
+    ("annexes: oui\n", "annexe sans « annexes: oui »"),
+    ("references: oui\n", "références sans « references: oui »"),
 ])
 def test_diaporama_refuse(projet, remplacer, attendu):
     preparer(projet)
@@ -119,7 +123,8 @@ def test_diaporama_refuse(projet, remplacer, attendu):
                "> La dominance est un ordre partiel (pareto p.1).": "",
                "## 3. Références": "## 4. Références",
                "duree=1:30": "duree=4:30",
-               "(pareto p.1).\n> Transition": "(inconnu p.3).\n> Transition"}[remplacer]
+               "(pareto p.1).\n> Transition": "(inconnu p.3).\n> Transition",
+               "annexes: oui\n": "", "references: oui\n": ""}[remplacer]
     (projet / "oral" / "diaporama.md").write_text(DIAPO.replace(remplacer, nouveau), encoding="utf-8")
     r = run(projet, "pdf.py", "diaporama", "controler", "oral/diaporama.md", ok=False)
     assert r.returncode == 1 and attendu in r.stdout, r.stdout
@@ -204,3 +209,24 @@ def test_skills_et_agents_v5():
     for f in ("oral", "diaporama"):
         assert (PLUGIN / "docs" / "formats" / f"{f}.md").exists()
     assert "prévue en V5" not in (PLUGIN / "docs" / "aide" / "oral.md").read_text(encoding="utf-8")
+
+
+def test_diaporama_modele(projet):
+    """Design demandé par l'utilisateur : son modèle .pptx est repris (format, diapositives du modèle retirées)."""
+    from pptx import Presentation
+    from pptx.util import Inches
+    preparer(projet)
+    m = Presentation()                                   # 4:3, avec une diapositive qui ne doit pas rester
+    m.slides.add_slide(m.slide_layouts[0]).shapes.title.text = "Diapositive du modèle"
+    m.save(str(projet / "oral" / "theme.pptx"))
+    md = projet / "oral" / "diaporama.md"
+    md.write_text(DIAPO.replace("duree_min: 5\n", "duree_min: 5\nmodele: absent.pptx\n"), encoding="utf-8")
+    r = run(projet, "pdf.py", "diaporama", "controler", "oral/diaporama.md", ok=False)
+    assert r.returncode == 1 and "modèle 'absent.pptx' introuvable" in r.stdout
+    md.write_text(DIAPO.replace("duree_min: 5\n", "duree_min: 5\nmodele: theme.pptx\n"), encoding="utf-8")
+    run(projet, "pdf.py", "diaporama", "construire", "oral/diaporama.md")
+    p = Presentation(str(projet / "oral" / "diaporama.pptx"))
+    assert len(p.slides) == 5 and p.slide_width == Inches(10)
+    assert all(sl.shapes.title.text != "Diapositive du modèle" for sl in p.slides)
+    r = run(projet, "pdf.py", "fidelite", "oral/diaporama.md", "oral/diaporama.pptx")
+    assert "FIDÈLE" in r.stdout

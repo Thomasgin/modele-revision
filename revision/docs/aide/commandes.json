@@ -6,6 +6,7 @@
   "ajouter":        {"groupe": "mise en place", "version": "V1", "resume": "Ajoute des documents déposés dans depot/ en cours de route."},
   "plan":           {"groupe": "mise en place", "version": "V4", "resume": "Planning à rebours depuis la date de l'examen."},
   "analyser":       {"groupe": "mise en place", "version": "V4", "resume": "Analyse des annales et des consignes : format, barème, notions fréquentes."},
+  "domaine":        {"groupe": "mise en place", "version": "V5.1", "resume": "Ajoute un module de vérification adapté à la matière, créé à la demande."},
   "numeriser":      {"groupe": "mise en place", "version": "V8", "resume": "Transcription vérifiée des documents manuscrits."},
   "cours":          {"groupe": "production",    "version": "V2", "resume": "Fiche d'un chapitre + QCM, relus."},
   "corriger":       {"groupe": "production",    "version": "V2", "resume": "Corrigé caché d'un TD ou d'une annale, vérifié et relu."},

@@ -13,6 +13,7 @@ Agents (outil Agent, `subagent_type`) : `revision:oral-maker`, `revision:relecte
 ## 0. Préparer
 - `./suivi etat`, `./doc list`. L'épreuve orale est dans `projet.json` (`examen.epreuves`, `type: "oral"` : `duree_min`, `consignes`). Pas d'épreuve orale : demande la durée (présentation et questions), seul ou à plusieurs, la date, et l'alias des consignes ; ajoute l'épreuve à `projet.json` (Edit) et dis-le.
 - **Consignes absentes** du registre (type `consignes`) : demande-les (`/revision:ajouter`) ; sans consignes, on peut préparer sur le sujet seul, mais dis que les critères du jury seront ceux d'un oral standard (exactitude, compréhension, clarté, temps, questions) et marque-le « à confirmer ».
+- **Support** : pas d'annexe ni de diapositive de références sauf si les consignes ou l'utilisateur les demandent ; style par défaut, sauf design demandé par l'utilisateur (son modèle `.pptx` dans `oral/`, noté dans les Décisions). Passe ces deux points à l'agent.
 - **Sujet** : donné en argument, dans les consignes ou dans `oral/preparation.md` (§8 Décisions). Sinon, propose 2 ou 3 sujets compatibles avec les consignes et le cours, et fais choisir (AskUserQuestion, sinon en texte). **Ne lance rien sans sujet.**
 - `oral/` déjà rempli et pas `refaire` : on reprend (l'agent met à jour) ; les décisions « décidé » sont gardées.
 - `./suivi set CONSIGNES preparation en_cours`.

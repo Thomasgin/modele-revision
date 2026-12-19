@@ -21,6 +21,7 @@ FIGURE = re.compile(r"^!\[([^\]]*)\]\(([^)]+)\)\s*$")
 REF = re.compile(r"\b([a-z0-9][a-z0-9-]*) p\.\s?\d+")
 MAX_TITRE, MAX_POINT = 80, 120
 DEBIT, DEBIT_MAX = 130, 150      # mots par minute : débit posé, au-delà la diapositive est trop dense
+REFS = re.compile(r"r[ée]f[ée]rences|bibliographie", re.I)
 MOT = re.compile(r"[\w’'-]+")
 
 
@@ -175,8 +176,16 @@ def controler(md: Path, aliases: set[str] | None = None) -> tuple[list[str], lis
         elif total < 0.8 * d_min:
             alertes.append(f"temps : {mmss(total)} prévues, moins de 80 % de {mmss(d_min)}")
     orateurs = sorted({s["orateur"] for s in slides if s["orateur"]})
-    if not any(re.search(r"r[ée]f[ée]rences|bibliographie", s["titre"], re.I) for s in slides):
-        alertes.append("pas de diapositive « Références » (attendue si une source extérieure au cours est citée)")
+    oui = lambda k: meta.get(k, "non").lower() in ("oui", "yes", "true")
+    for s in slides:
+        w = f"diapo {s['num']} (l.{s['ligne']})"
+        if s["annexe"] and not oui("annexes"):
+            errs.append(f"{w}: annexe sans « annexes: oui » en tête (seulement si les consignes ou l'utilisateur en demandent)")
+        if REFS.search(s["titre"]) and not oui("references"):
+            errs.append(f"{w}: diapositive de références sans « references: oui » en tête "
+                        "(seulement si les consignes ou l'utilisateur en demandent ; sinon les sources vont dans les notes)")
+    if meta.get("modele") and not (md.parent / meta["modele"]).is_file():
+        errs.append(f"en-tête : modèle {meta['modele']!r} introuvable (chemin relatif à oral/)")
     n_annexes = sum(s["annexe"] for s in slides)
     rep = "".join(f", {o} {mmss(sum(s['duree'] or 0 for s in slides if s['orateur'] == o and not s['annexe']))}"
                   for o in orateurs)
@@ -193,7 +202,8 @@ def _runs(par, texte: str, taille: int):
             continue
         r = par.add_run()
         r.text = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"\1", morceau)
-        r.font.size = Pt(taille)
+        if taille:
+            r.font.size = Pt(taille)
         r.font.bold = bool(k % 2)
 
 
@@ -203,15 +213,24 @@ def construire(md: Path, sortie: Path) -> int:
     meta, slides, errs = lire(md)
     if errs:
         raise ValueError("; ".join(errs[:5]))
-    prs = Presentation()
-    prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
+    modele = meta.get("modele")          # design demandé par l'utilisateur : son modèle .pptx, sinon le style par défaut
+    if modele:
+        prs = Presentation(str(md.parent / modele))
+        ids = prs.slides._sldIdLst          # le modèle peut contenir des diapositives : on les retire
+        for sid in list(ids):
+            prs.part.drop_rel(sid.rId)
+            ids.remove(sid)
+    else:
+        prs = Presentation()
+        prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
     W = prs.slide_width
     t = prs.slides.add_slide(prs.slide_layouts[0])
     t.shapes.title.text = plat(meta.get("titre", ""))
     sous = [x for x in (meta.get("sous_titre"), meta.get("auteurs")) if x]
     t.placeholders[1].text = "\n".join(sous)
-    for ph, haut, h in ((t.shapes.title, 2.0, 1.8), (t.placeholders[1], 4.0, 1.5)):   # les 4 cotes, sinon top = 0
-        ph.left, ph.top, ph.width, ph.height = Inches(0.8), Inches(haut), W - Inches(1.6), Inches(h)
+    if not modele:                       # avec un modèle, sa mise en page est gardée telle quelle
+        for ph, haut, h in ((t.shapes.title, 2.0, 1.8), (t.placeholders[1], 4.0, 1.5)):   # les 4 cotes, sinon top = 0
+            ph.left, ph.top, ph.width, ph.height = Inches(0.8), Inches(haut), W - Inches(1.6), Inches(h)
     for s in slides:
         sl = prs.slides.add_slide(prs.slide_layouts[1])
         titre = plat(s["titre"])
@@ -219,32 +238,36 @@ def construire(md: Path, sortie: Path) -> int:
             titre = "Annexe · " + titre
         sl.shapes.title.text = titre
         ti = sl.shapes.title
-        ti.left, ti.top, ti.width, ti.height = Inches(0.6), Inches(0.35), W - Inches(1.2), Inches(1.1)
-        for p in ti.text_frame.paragraphs:
-            for r in p.runs:
-                r.font.size = Pt(32)
         corps = sl.placeholders[1]
-        larg = Inches(6.6) if s["figure"] else W - Inches(1.2)
-        corps.left, corps.top, corps.width, corps.height = Inches(0.6), Inches(1.6), larg, Inches(5.4)
+        if not modele:
+            ti.left, ti.top, ti.width, ti.height = Inches(0.6), Inches(0.35), W - Inches(1.2), Inches(1.1)
+            for p in ti.text_frame.paragraphs:
+                for r in p.runs:
+                    r.font.size = Pt(32)
+            larg = Inches(6.6) if s["figure"] else W - Inches(1.2)
+            corps.left, corps.top, corps.width, corps.height = Inches(0.6), Inches(1.6), larg, Inches(5.4)
+        elif s["figure"]:                    # place pour la figure à droite
+            corps.width = int(W * 0.5) - corps.left
         tf = corps.text_frame
         tf.word_wrap = True
         for k, (niv, texte) in enumerate(s["points"]):
             par = tf.paragraphs[0] if k == 0 else tf.add_paragraph()
             par.level = niv
-            _runs(par, texte, 24 if niv == 0 else 20)
+            _runs(par, texte, (24 if niv == 0 else 20) if not modele else None)
         if s["figure"]:
             from PIL import Image
             leg, chemin = s["figure"]
             f = md.parent / chemin
             with Image.open(f) as im:
                 w, h = im.size
-            bw, bh = Inches(5.6), Inches(4.6)
+            H = prs.slide_height
+            bw, bh = int(W * 0.42), int(H * 0.61)
             k = min(bw / w, bh / h)
             pw, ph = int(w * k), int(h * k)
-            x0 = Inches(7.3) + (bw - pw) // 2
-            sl.shapes.add_picture(str(f), x0, Inches(1.7), pw, ph)
+            xg, yh = int(W * 0.548), int(H * 0.227)
+            sl.shapes.add_picture(str(f), xg + (bw - pw) // 2, yh, pw, ph)
             if leg:
-                tb = sl.shapes.add_textbox(Inches(7.3), Inches(1.75) + ph, bw, Inches(0.6))
+                tb = sl.shapes.add_textbox(xg, yh + ph + Inches(0.05), bw, Inches(0.6))
                 tb.name = "legende"
                 tb.text_frame.word_wrap = True
                 _runs(tb.text_frame.paragraphs[0], leg, 14)

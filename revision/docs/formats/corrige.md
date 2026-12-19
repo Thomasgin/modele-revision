@@ -28,6 +28,7 @@ Pour une annale, en plus :
 
 Règles :
 - Tout résultat chiffré est couvert par un `assert` d'un script (`./verif scripts/NN_alias/`).
+- Une figure (graphe à dérouler, courbe, front, schéma) quand l'énoncé en demande une ou quand elle rend la solution plus claire, selon `docs/formats/figures.md` (`corriges/figures/`). Un tracé demandé par l'énoncé est décrit aussi en texte (points, valeurs) : l'étudiant doit pouvoir le refaire à la main.
 - Une affirmation de cours est rattachée à `alias p.N`.
 - Une démonstration : raisonnement général d'abord, puis vérification sur un exemple par script si possible.
 - Pas de paraphrase de l'énoncé, pas de remplissage : concis et complet.

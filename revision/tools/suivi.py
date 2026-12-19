@@ -34,6 +34,11 @@ QCM (banques qcm/NN_alias.json)
 Oral
   ./suivi tirer --banque oral [--n 5] [--type piege,limites]   questions du jury (oral/questions.json)
   ./suivi oral temps journal/oraux/FICHIER.md [--diaporama oral/diaporama.md]
+
+Modules de vérification (domaine/)
+  ./suivi domaine catalogue | proposer | liste     catalogue non exhaustif, indices tirés des sources, modules du projet
+  ./suivi domaine ajouter NOM [--dependances a,b] [--sans-pip]   module créé à la demande (catalogue ou nom libre)
+  ./suivi domaine pret NOM                          contrôle le module écrit par module-maker (lib, exemple, sections)
                                                  temps de parole estimé par diapositive (sections « ### Diapo N »)
 """
 from __future__ import annotations
@@ -49,6 +54,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from commun import FORMATS, Projet, die, jload, jsave, lire_texte  # noqa: E402
 import planning  # noqa: E402
+import domaines  # noqa: E402
 import oral  # noqa: E402
 
 ETATS = jload(FORMATS / "etats.json", {})
@@ -421,6 +427,10 @@ def cmd_noter(S, a):
     print(score_answer(letters(a.cochees), justes, len(justes) > 1 or a.multi))
 
 
+def cmd_domaine(S: Suivi, a):
+    domaines.cmd(S.P, a)
+
+
 def cmd_valider(S: Suivi, a):
     p = Path(a.file)
     try:
@@ -539,6 +549,9 @@ def main():
     s.add_argument("texte", nargs="?"); s.add_argument("--heures", type=float); s.add_argument("--debut")
     s.add_argument("--remplacer", action="store_true"); s.set_defaults(f=cmd_plan)
     s = sp.add_parser("valider"); s.add_argument("file"); s.set_defaults(f=cmd_valider)
+    s = sp.add_parser("domaine"); s.add_argument("action", choices=["catalogue", "proposer", "liste", "ajouter", "pret"])
+    s.add_argument("nom", nargs="?"); s.add_argument("--dependances"); s.add_argument("--sans-pip", action="store_true")
+    s.set_defaults(f=cmd_domaine)
     a = ap.parse_args()
     a.f(None if a.cmd == "noter" else Suivi(), a)
 
