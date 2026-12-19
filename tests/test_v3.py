@@ -9,6 +9,7 @@ from test_v0 import TOOLS, pdf, projet, run  # noqa: F401
 
 PLUGIN = TOOLS.parent
 APPRENTISSAGE = ["td", "exercice", "explique", "interro", "qcm", "repetition"]
+COMMANDES_SUIVI = set(re.findall(r'add_parser\("([\w-]+)"', (TOOLS / "suivi.py").read_text(encoding="utf-8")))
 
 
 def preparer(p: Path):
@@ -64,8 +65,10 @@ def test_skills_apprentissage():
         assert "docs/seance.md" in t, nom
         assert "## Aide" in t
         for cmd in re.findall(r"\./suivi (\w[\w-]*)", t):
-            assert cmd in {"etat", "set", "record", "bilan", "revoir", "tirer", "noter", "valider", "historique",
-                           "attente", "examen", "note-annale"}, (nom, cmd)
+            assert cmd in COMMANDES_SUIVI, (nom, cmd)
+    for f in (PLUGIN / "skills").glob("*/SKILL.md"):                 # toutes les skills : commandes ./suivi existantes
+        for cmd in re.findall(r"\./suivi (\w[\w-]*)", f.read_text(encoding="utf-8")):
+            assert cmd in COMMANDES_SUIVI, (f.parent.name, cmd)
     assert "corriges/" in (PLUGIN / "skills" / "td" / "SKILL.md").read_text(encoding="utf-8")
     assert (PLUGIN / "agents" / "exo-maker.md").exists() and (PLUGIN / "docs" / "formats" / "exercice.md").exists()
 

@@ -39,13 +39,15 @@ Relecture : « Revue de qcm/NN_alias.json, mode qcm. » Même règle de retouche
 Peut démarrer dès que la fiche est valide.
 
 ## 4. Questions de cours
-Si `questions-cours` fait partie des formats de l'examen : le `cours-maker` arrive en V4. Si ce n'est pas déjà noté : `./suivi attente ajouter questions-cours "banque de questions de cours avec grilles (V4)"`.
+Si `questions-cours` ou `dissertation` fait partie des formats de l'examen : `revision:cours-maker` — « Crée questions-cours/NN_alias.json à partir de fiches/NN_alias.md et des annales. » Contrôle : `./suivi valider questions-cours/NN_alias.json` → VALIDE. Relecture : `revision:relecteur`, « Revue de questions-cours/NN_alias.json, mode questions-cours. », même règle de retouche. Peut tourner **en même temps que le QCM** (§3) : les deux partent de la fiche validée et écrivent des fichiers différents.
+Si `./suivi attente` contient `questions-cours` (projet démarré avant V4) : `./suivi attente retirer questions-cours` une fois la banque faite, et propose de faire celles des chapitres déjà validés.
 
 ## 5. PDF (seulement si `pdf: true` dans `projet.json`, ou si l'utilisateur l'a demandé dans les arguments)
 Suis `/revision:pdf fiches/NN_alias.md` (latexeur → compilation → fidélité).
 
 ## 6. Compte rendu
-- Chemin de la fiche (et du PDF s'il existe), plan en une ligne par section, verdicts des revues, nombre de questions de la banque (dont ♣).
+- Chemin de la fiche (et du PDF s'il existe), plan en une ligne par section, verdicts des revues, nombre de questions de la banque (dont ♣) et de questions de cours.
+- `./suivi plan fait "cours ALIAS"`.
 - Ce que les revues ont corrigé, en 1 à 3 puces (utile pour savoir où sont les pièges).
 - **Première fiche du projet** : demande si la forme convient (longueur, niveau de détail, formules en Unicode) ; note les préférences dans *Décisions de l'utilisateur* de `CLAUDE.md` avant la fiche suivante.
 - Suite : lire la fiche, puis `/revision:corriger <td lié>` (préparé, caché) ; ou le chapitre suivant (`/revision:cours suivant`). Propose `/revision:pdf` en une ligne si l'utilisateur préfère lire sur papier.

@@ -42,3 +42,4 @@ Ne pas reposer une question d'un TD ou d'une annale que l'utilisateur n'a pas en
 
 ## 9. Fin de séance
 Score (x / N), notions solides et à retravailler (étiquettes), **une ou deux** actions concrètes (`/revision:explique …`, `/revision:exercice <notion>`, relire `fiche §…`), et quand revenir (`./suivi revoir`).
+S'il y a un plan : `./suivi plan fait "<commande sans /revision:, ex. td td-moo-1>"` (sans effet si aucune tâche ne correspond ; une séance arrêtée tôt ne coche rien).

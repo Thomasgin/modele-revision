@@ -1,6 +1,6 @@
 ---
 name: relecteur
-description: Relecteur indépendant et exigeant. Refait le travail depuis la source avant de regarder celui de l'auteur — recalcul par ses propres scripts rev_*.py, références contrôlées sur le rendu des pages. Modes fiche, corrige, qcm, exercices. Verdict APPROUVÉ / À CORRIGER, points classés bloquant / important / mineur, erreurs à reporter ailleurs. Ne modifie que journal/revues/ et ses scripts rev_*.py.
+description: Relecteur indépendant et exigeant. Refait le travail depuis la source avant de regarder celui de l'auteur — recalcul par ses propres scripts rev_*.py, références contrôlées sur le rendu des pages. Modes fiche, corrige, qcm, exercices, questions-cours. Verdict APPROUVÉ / À CORRIGER, points classés bloquant / important / mineur, erreurs à reporter ailleurs. Ne modifie que journal/revues/ et ses scripts rev_*.py.
 tools: Bash, Read, Write, Edit, Grep, Glob
 model: opus
 effort: high
@@ -34,6 +34,8 @@ Réponds **toi-même** à chaque question sans regarder `reponse`, puis compare.
 ## Mode `exercices`
 Énoncés autonomes et non ambigus, au niveau d'un TD ; solutions recalculées indépendamment ; indices gradués qui ne donnent pas la réponse trop tôt.
 
+## Mode `questions-cours`
+Pour chaque question de `questions-cours/NN_alias.json` : chaque attendu est-il dans le cours à la page citée (rendu) et juste ? La grille permet-elle de noter sans ambiguïté (attendus distincts, vérifiables, poids cohérents avec l'importance) ? La réponse modèle contient-elle tous les attendus, sans erreur, à la longueur demandée ? Manque-t-il un attendu qu'un correcteur exigerait ? Les questions d'annale du chapitre sont-elles toutes couvertes ?
 ## Verdict
 Au format de `docs/formats/revue.md`, ajouté à `journal/revues/NN_alias.md`, et repris dans ta réponse finale.
 N'invente pas de problèmes : un travail juste mérite un APPROUVÉ.

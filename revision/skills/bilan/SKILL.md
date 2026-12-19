@@ -15,14 +15,15 @@ Paramètres : `$ARGUMENTS` (une source pour un bilan détaillé, facultatif). R�
 - `python3 "${CLAUDE_PLUGIN_ROOT}/tools/claude_md.py"` : remet à jour les blocs automatiques de `CLAUDE.md` (sources, agents et outils d'une nouvelle version du plugin) ; les décisions de l'utilisateur ne sont pas touchées. Signale-le seulement si le fichier a changé.
 
 ## 2. Données
-`./suivi etat`, `./suivi bilan [--u ALIAS]`, `./suivi revoir --n 5`, `./suivi attente`.
+`./suivi etat`, `./suivi bilan [--u ALIAS]`, `./suivi revoir --n 5`, `./suivi attente`, `./suivi plan` ; `journal/analyses/examen.json` s'il existe (priorités).
 
 ## 3. Présenter (20 lignes au plus)
-- **Production** : fiches validées x / cours, banques de QCM validées, corrigés préparés y / (TD + annales).
+- **Production** : fiches validées x / cours, banques de QCM validées, banques de questions de cours, corrigés préparés y / (TD + annales).
 - **Entraînement** : autonomie par TD (non fait / guidé / seul), notes d'examens blancs ; score global, meilleurs et moins bons chapitres ; les 3 notions les plus faibles (étiquette, score, nombre de réponses).
-- **Échéances** : J-n ; éléments à revoir aujourd'hui.
+- **Examens blancs** : notes successives /20 (tendance) et partie qui coûte le plus (dernière copie de `journal/examens/`).
+- **Échéances** : J-n ; éléments à revoir aujourd'hui ; **plan** : tâches faites / prévues, retard éventuel (sans plan : propose `/revision:plan`).
 - **Étapes en attente** (`./suivi attente`) : pour chacune, si la commande existe maintenant (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/aide.py" liste`), propose de la lancer ; sinon dis dans quelle version elle arrive.
-- **À faire maintenant** : 1 à 3 actions, dans cet ordre de priorité : éléments dus (`/revision:repetition`) ; prochain chapitre de `ordre` (fiche + QCM → corrigé caché du TD lié → `/revision:td` → `/revision:interro`) ; `/revision:exercice <notion faible>` ; `/revision:td <TD guidé> seul` pour valider l'autonomie.
+- **À faire maintenant** : 1 à 3 actions, dans cet ordre de priorité : éléments dus (`/revision:repetition`) ; prochaine tâche du plan s'il y en a un (sinon la suite ci-après) ; prochain chapitre de `ordre` (fiche + QCM → corrigé caché du TD lié → `/revision:td` → `/revision:interro`) ; `/revision:exercice <notion faible>` ; `/revision:td <TD guidé> seul` pour valider l'autonomie.
 
 S'il n'y a encore aucune donnée : explique-le et propose de commencer (`/revision:cours suivant`).
 
@@ -32,6 +33,6 @@ S'il n'y a encore aucune donnée : explique-le et propose de commencer (`/revisi
 
 **Utilisation** : `/revision:bilan`, ou `/revision:bilan moea` pour le détail d'un chapitre.
 
-**Ce qu'elle montre** : ce qui est produit (fiches, QCM, corrigés), ton autonomie sur chaque TD, tes scores par chapitre et par notion, ce qui est à revoir aujourd'hui, les jours restants, les étapes en attente, et 1 à 3 actions conseillées.
+**Ce qu'elle montre** : ce qui est produit (fiches, QCM, questions de cours, corrigés), ton autonomie sur chaque TD, tes notes d'examens blancs, tes scores par chapitre et par notion, ce qui est à revoir aujourd'hui, les jours restants, l'avancement du plan, les étapes en attente, et 1 à 3 actions conseillées.
 **Ce qu'elle répare** : si le plugin a été déplacé, elle réécrit les scripts `./doc`, `./suivi`, `./verif`, `./pdf` ; après une mise à jour du plugin, elle met à jour les parties automatiques de `CLAUDE.md`.
 **Agents lancés** : aucun.

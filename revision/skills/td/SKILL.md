@@ -7,7 +7,7 @@ argument-hint: "<alias> [exercice] [seul]"
 # /revision:td
 
 Paramètres : `$ARGUMENTS` — un TD, un TP ou une annale (alias ou id), un exercice de départ facultatif (`ex2`), et `seul` (l'utilisateur refait sans aucune aide, pour valider son autonomie).
-Règles de séance : lis `${CLAUDE_PLUGIN_ROOT}/docs/seance.md` et applique-les. Pour une annale en conditions d'examen (chronométrée, sans aide), propose plutôt `/revision:annale` (V4).
+Règles de séance : lis `${CLAUDE_PLUGIN_ROOT}/docs/seance.md` et applique-les. Pour une annale en conditions d'examen (chronométrée, sans aide), propose plutôt `/revision:annale`.
 
 ## 0. Préparer (silencieux)
 - `./suivi etat` : si la correction de ALIAS n'est pas `corrige`, préviens (« pas de corrigé de référence : je vérifierai au fil de l'eau, par script et sur le cours ») et propose `/revision:corriger ALIAS` d'abord ; continue si l'utilisateur le souhaite.
@@ -26,6 +26,7 @@ Selon seance.md §2 à §5, avec `--kind td --qid ALIAS-exK-qM`. Mode `seul` : a
 - Bilan : score par exercice, étapes qui ont posé problème, méthodes types à retenir (2 à 4 lignes).
 - Propose d'afficher le **corrigé** : complet, ou seulement les questions ratées (`corriges/NN_alias.md` ; PDF dans `latex/corriges/` s'il existe).
 - Autonomie : `./suivi set ALIAS autonomie seul` si tout a été réussi sans indice (mode `seul`, ou au moins 90 % sans indice) ; sinon `guide`. Une séance interrompue tôt ne change pas l'autonomie.
+- `./suivi plan fait "td ALIAS"` (seulement si le TD est fini).
 - Suite : `/revision:exercice ALIAS` sur les questions ratées, puis `/revision:interro <cours lié>` ou `/revision:qcm <cours lié>`.
 
 ## Aide

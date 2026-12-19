@@ -8,6 +8,14 @@
   ./suivi attente [ajouter ETAPE "raison" | retirer ETAPE]
                                                  étapes sautées car pas encore construites (§11)
   ./suivi note-annale ALIAS NOTE/SUR             note d'un examen blanc (ex. 13.5/20)
+  ./suivi copie journal/examens/FICHIER.json [--controle]
+                                                 contrôle la notation d'un examen blanc, note /20, enregistre chaque question
+
+Planning (journal/plan.json)
+  ./suivi plan                                   semaine en cours, avancement, retard
+  ./suivi plan proposer [--heures 6] [--debut AAAA-MM-JJ] [--remplacer]
+                                                 planning à rebours (projet.json, état, journal/analyses/examen.json)
+  ./suivi plan tout | valider | fait "td td-moo-1"
 
 Progression
   ./suivi record --u ALIAS --kind TYPE --score 0|0.5|1 --tags t1,t2 [--qid ID] [--q "résumé"]
@@ -18,9 +26,10 @@ Progression
                                                  dernières réponses (pour reprendre une séance là où elle s'est arrêtée)
 
 QCM (banques qcm/NN_alias.json)
-  ./suivi tirer --u ALIAS|tout [--n 8] [--type concept,calcul] [--diff 2] [--multi|--simple] [--ids a,b] [--seed S]
+  ./suivi tirer --u ALIAS|tout [--banque cours] [--n 8] [--type concept,calcul] [--diff 2] [--multi|--simple] [--ids a,b] [--seed S]
   ./suivi noter ID LETTRES_COCHEES LETTRES_JUSTES   ♣ : 1 exact, 0.5 partiel sans faute, 0 sinon
-  ./suivi valider FICHIER.json                   vérifie le schéma d'une banque (et les étiquettes)
+  ./suivi valider FICHIER.json                   vérifie le schéma : banque de QCM ou de questions de cours,
+                                                 analyse de l'examen, plan (et les étiquettes)
 """
 from __future__ import annotations
 
@@ -34,6 +43,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from commun import FORMATS, Projet, die, jload, jsave, lire_texte  # noqa: E402
+import planning  # noqa: E402
 
 ETATS = jload(FORMATS / "etats.json", {})
 CHAMPS: dict[str, dict[str, list[str]]] = {k: v for k, v in ETATS.items() if not k.startswith("_")}
@@ -59,8 +69,9 @@ class Suivi:
     def events(self) -> list[dict]:
         return jload(self.f_prog, {"events": []})["events"]
 
-    def bank(self, e: dict) -> list[dict]:
-        return jload(self.P.root / "qcm" / f"{e['id']}_{e['alias']}.json", {"questions": []})["questions"]
+    def bank(self, e: dict, banque: str = "qcm") -> list[dict]:
+        d = "qcm" if banque == "qcm" else "questions-cours"
+        return jload(self.P.root / d / f"{e['id']}_{e['alias']}.json", {"questions": []})["questions"]
 
     def types_qcm(self) -> set[str]:
         dom = jload(self.P.root / "domaine" / "domaine.json", {})
@@ -139,6 +150,9 @@ def cmd_etat(S: Suivi, a):
               f"fiches validées {fiches}/{len(cours)}, TD/annales corrigés {corriges}/{len(exos)}, "
               f"{len(a_revoir(ev))} élément(s) à revoir aujourd'hui"
               + (f", {len(attente)} étape(s) en attente" if attente else ""))
+        nxt = planning.prochaine(S)
+        if nxt:
+            print(f"[revision] prochaine tâche du plan : {nxt}")
         print("[revision] /revision:aide que-faire pour savoir par où reprendre.")
         return
     print(S.jours_examen())
@@ -296,9 +310,11 @@ def cmd_historique(S: Suivi, a):
 def cmd_tirer(S: Suivi, a):
     rng = random.Random(a.seed)
     entries = S.P.registre if a.u == "tout" else [S.P.entree(x) for x in a.u.split(",")]
-    pool = [dict(q, u=e["alias"]) for e in entries for q in S.bank(e)]
+    pool = [dict(q, u=e["alias"]) for e in entries for q in S.bank(e, a.banque)]
     if not pool:
         die("aucune banque de questions pour ces sources — la produire avec /revision:cours")
+    if a.banque == "cours":
+        return tirer_cours(S, a, pool, rng)
     if a.ids:
         wanted = set(a.ids.split(","))
         pool = [q for q in pool if q["id"] in wanted]
@@ -336,6 +352,46 @@ def cmd_tirer(S: Suivi, a):
     print(f"# {len(out)} question(s) tirée(s) sur {len(pool)} disponible(s)", file=sys.stderr)
 
 
+def tirer_cours(S: Suivi, a, pool: list[dict], rng: random.Random):
+    if a.ids:
+        pool = [q for q in pool if q["id"] in set(a.ids.split(","))]
+    if a.type:
+        pool = [q for q in pool if q["type"] in set(a.type.split(","))]
+    if a.diff:
+        pool = [q for q in pool if q["difficulte"] == a.diff]
+    stats = item_stats(S.events())
+
+    def prio(q):
+        st = stats.get(q["id"])
+        if st is None:
+            return (0, 0, rng.random())
+        return (1 if st["scores"][-1] < 1 else 2, st["due_in"], rng.random())
+    pool.sort(key=prio)
+    out = []
+    for q in pool[: a.n]:
+        st = stats.get(q["id"])
+        out.append(dict(q, deja_vue=bool(st), historique=st["scores"] if st else []))
+    print(json.dumps(out, ensure_ascii=False, indent=1))
+    print(f"# {len(out)} question(s) de cours tirée(s) sur {len(pool)} disponible(s)", file=sys.stderr)
+
+
+def cmd_copie(S: Suivi, a):
+    planning.copie(S, a.fichier, a.controle)
+
+
+def cmd_plan(S: Suivi, a):
+    if a.action == "proposer":
+        planning.proposer(S, a.heures, a.debut, a.remplacer)
+    elif a.action == "valider":
+        planning.valider(S)
+    elif a.action == "fait":
+        if not a.texte:
+            die('./suivi plan fait "texte de l\'action"')
+        planning.fait(S, a.texte)
+    else:
+        planning.afficher(S, tout=a.action == "tout")
+
+
 def cmd_noter(S, a):
     def letters(s: str) -> set[int]:
         s = s.upper().replace(",", "").replace(" ", "")
@@ -354,6 +410,21 @@ def cmd_valider(S: Suivi, a):
         data = json.loads(lire_texte(p))
     except Exception as ex:  # noqa: BLE001
         die(f"JSON invalide : {ex}")
+    genre = planning.detecter(data)
+    if genre != "qcm":
+        if genre == "questions-cours":
+            errs, resume = planning.valider_questions_cours(S, data["questions"])
+        elif genre == "analyse":
+            errs, resume = planning.valider_analyse(S, data)
+        else:
+            errs, resume = planning.valider_plan(S, data)
+        print(resume)
+        for x in errs:
+            print("  ERREUR :", x)
+        if errs:
+            sys.exit(1)
+        print("VALIDE")
+        return
     qs = data.get("questions") if isinstance(data, dict) else None
     if not isinstance(qs, list) or not qs:
         die("attendu : {\"unite\": alias, \"questions\": [...]} non vide")
@@ -435,11 +506,17 @@ def main():
     s.add_argument("--n", type=int, default=50); s.set_defaults(f=cmd_historique)
     s = sp.add_parser("tirer"); s.add_argument("--u", required=True); s.add_argument("--n", type=int, default=8)
     s.add_argument("--type"); s.add_argument("--diff", type=int); s.add_argument("--ids"); s.add_argument("--seed", type=int)
+    s.add_argument("--banque", choices=["qcm", "cours"], default="qcm")
     g = s.add_mutually_exclusive_group(); g.add_argument("--multi", action="store_true"); g.add_argument("--simple", action="store_true")
     s.set_defaults(f=cmd_tirer)
     s = sp.add_parser("noter"); s.add_argument("id"); s.add_argument("cochees"); s.add_argument("justes")
     s.add_argument("--multi", action="store_true", help="question ♣ même avec une seule bonne réponse")
     s.set_defaults(f=cmd_noter)
+    s = sp.add_parser("copie"); s.add_argument("fichier"); s.add_argument("--controle", action="store_true")
+    s.set_defaults(f=cmd_copie)
+    s = sp.add_parser("plan"); s.add_argument("action", nargs="?", choices=["proposer", "tout", "valider", "fait"])
+    s.add_argument("texte", nargs="?"); s.add_argument("--heures", type=float); s.add_argument("--debut")
+    s.add_argument("--remplacer", action="store_true"); s.set_defaults(f=cmd_plan)
     s = sp.add_parser("valider"); s.add_argument("file"); s.set_defaults(f=cmd_valider)
     a = ap.parse_args()
     a.f(None if a.cmd == "noter" else Suivi(), a)

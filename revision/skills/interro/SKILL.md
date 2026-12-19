@@ -10,7 +10,7 @@ Paramètres : `$ARGUMENTS` (défauts : focus mixte, 10 questions ; sans alias, l
 Règles de séance : lis `${CLAUDE_PLUGIN_ROOT}/docs/seance.md` et applique-les.
 
 ## Préparation (silencieuse)
-- `fiches/NN_alias.md` (notions, méthodes, pièges, questions clés) ; sans fiche, le cours sur le rendu des pages (préviens que les questions viendront du cours seul).
+- `fiches/NN_alias.md` (notions, méthodes, pièges, questions clés) et `questions-cours/NN_alias.json` s'il existe (questions d'examen et leurs attendus) ; sans fiche, le cours sur le rendu des pages (préviens que les questions viendront du cours seul).
 - `./suivi bilan --u ALIAS` et `./suivi revoir --u ALIAS` : 2 ou 3 questions sur les notions faibles ou dues.
 - Formats de l'examen (`CLAUDE.md`) : si l'examen a des questions rédigées, au moins un tiers de questions où il faut **expliquer avec ses mots** ; s'il a des exercices, des calculs courts.
 

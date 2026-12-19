@@ -1,6 +1,6 @@
 # Modèle de révision — document de conception
 
-> Version 0.6 · 2026-12-19 · statut : **V3 construite et testée** (7 skills d'apprentissage, agent `exo-maker`, règles communes `docs/seance.md`, 20 tests automatiques ; une séance de chaque skill jouée dans `essais/v1`, 12 réponses enregistrées par `./suivi`) ; prochaine étape : V4
+> Version 0.7 · 2026-12-19 · statut : **V4 construite et testée** (agents `analyste-examen` et `cours-maker`, `/revision:analyser`, `/revision:plan`, `/revision:question-cours`, `/revision:annale`, `./suivi plan` et `./suivi copie`, 25 tests automatiques ; dans `essais/v1`, l'annale analysée, corrigée, passée en examen blanc et notée 12,5/20 au barème, et le planning validé) ; prochaine étape : V5
 > Changements depuis la 0.1 : plugin renommé `revision` ; permissions limitées aux originaux (§4.1) ; plages d'`id` rééquilibrées (§4.3) ; Markdown par défaut, PDF à la demande ; diaporama de l'oral intégré ; dépôt versionné avec git ; étapes de construction rendues indépendantes (§11) ; skill d'aide `/revision:aide` (§6.5) ; compatibilité Windows et question du système dans `/revision:demarrer` (§3.4, §9), Windows reporté en V7 ; numérisation des manuscrits passée en dernière version (V8) ; projet d'essai choisi (§12).
 > Origine : l'environnement « info Quantique » (`~/ING3/info Quantique`), généralisé à toute matière et tout type d'examen.
 > Forme retenue : un **plugin Claude Code** (le moteur) + un **dossier par matière** (les données).
@@ -594,7 +594,7 @@ domaine/
 | V1 ✅ | `/revision:demarrer`, `/revision:ajouter`, registre, permissions (§4.1), contrôle de complétude, modules `calcul-sympy` et `sources` | Un projet créé de bout en bout à partir d'un `depot/` ; un `Write` sur un original est refusé |
 | V2 ✅ | Agents de production + `/revision:cours`, `/revision:corriger` ; latexeur + `fidelite.py` + `/revision:pdf` | Une fiche et un corrigé produits et relus en Markdown ; l'un des deux compilé en PDF à la demande, fidélité contrôlée |
 | V3 ✅ | Skills d'apprentissage reprises (`td`, `exercice`, `explique`, `interro`, `qcm`, `repetition`, `bilan`) | Une séance de chaque, enregistrée par `./suivi` |
-| V4 | Examen : `analyste-examen`, `/revision:analyser`, `/revision:annale`, `cours-maker`, `/revision:question-cours`, `/revision:plan` | Un examen blanc corrigé selon le barème |
+| V4 ✅ | Examen : `analyste-examen`, `/revision:analyser`, `/revision:annale`, `cours-maker`, `/revision:question-cours`, `/revision:plan` | Un examen blanc corrigé selon le barème |
 | V5 | Oral : `oral-maker`, `diaporama.py` + fidélité `.pptx`, `/revision:oral-prep`, `/revision:oral` | Un diaporama généré et contrôlé, une simulation de jury complète |
 | V6 | Module `quantique` extrait de qlib ; essai sur une copie du projet quantique (sans toucher l'original) | Mêmes résultats que l'environnement actuel sur un TD |
 | V7 | **Windows** : transfert du plugin sur le PC Windows, scripts `doc.cmd`/`suivi.cmd`, contrôle `./doc environnement` pour Windows, points à vérifier du §3.4 | Le projet d'essai rejoué sous Windows de bout en bout (démarrage, production, une séance d'entraînement) avec les mêmes résultats que sous Linux |
@@ -633,6 +633,13 @@ Le projet `~/ING3/info Quantique` **n'est pas modifié** : il sert de référenc
 - `/revision:repetition` repose les mêmes questions de banque (QCM, TD, exercices, par leur `qid`) et reformule les questions ouvertes ; les deux QCM ratés en séance ont été réussis en répétition et repoussés au lendemain.
 - `/revision:bilan` répare aussi `CLAUDE.md` (blocs automatiques) après une mise à jour du plugin : un projet créé avant V3 n'aurait sinon jamais vu `exo-maker`.
 - Essai non interactif à plusieurs tours : `claude -p … --output-format json`, puis `claude -p --resume SESSION "réponse"` pour chaque réponse de l'étudiant.
+
+**Constats de V4** (intégrés au code) :
+- **Analyse** : `journal/analyses/examen.md` (pour l'utilisateur) et `examen.json` (parties, points, notions, part de chaque chapitre, priorités, `a_confirmer`), contrôlé par `./suivi valider`. Sur `exam-2526`, aucun barème n'est écrit : 1 point par question et grille j / p / f = 1 / 0,5 / 0, déduits et à confirmer. `/revision:demarrer` lance l'analyste en arrière-plan dès la fin du classement.
+- **Planning** : `./suivi plan proposer` calcule le plan à rebours (le temps de l'utilisateur, pas celui des agents) : par chapitre dans `ordre`, fiche → corrigé caché → TD guidé → TD seul → questions de cours / QCM → interro, une séance de plus pour un chapitre lourd, 30 min de répétition par semaine, corrigés des annales en tête, examens blancs à la fin ; `/revision:plan` l'ajuste (notions faibles → `/revision:exercice`) et le fait valider. Les skills cochent leur séance (`./suivi plan fait`) ; la prochaine tâche s'affiche en début de session. Un chapitre presque absent de l'examen garde sa fiche (défaut trouvé à l'essai : il disparaissait du plan).
+- **Examen blanc** : pendant l'épreuve, seulement « Noté », copie recopiée au fil de l'eau dans `journal/examens/`. La note n'est **jamais calculée de tête** : la notation est écrite en JSON et `./suivi copie` contrôle (points ≤ max, total = barème), calcule la note /20 et les sous-totaux, enregistre chaque question (`kind annale`, ratée → répétition espacée) et refuse un second enregistrement. `blanc` compose un sujet inédit au format de l'analyse à partir des banques.
+- **Questions de cours** : banque `questions-cours/NN_alias.json` (attendus pondérés avec `alias p.N`, somme des poids = barème, réponse modèle), écrite par `cours-maker` dans `/revision:cours` en même temps que le QCM, relue en mode `questions-cours`. Note → score de répétition : ≥ 80 % = 1, ≥ 40 % = 0,5.
+- Le test des skills contrôle que toute commande `./suivi` citée par une skill existe (liste lue dans `suivi.py`).
 
 Le dépôt est versionné avec git : un commit par étape, une étiquette par version (`v0.1.0` pour V0…), la version de `plugin.json` alignée sur l'étiquette.
 

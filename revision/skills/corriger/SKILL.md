@@ -41,7 +41,8 @@ Consigne : « Revue de corriges/NN_alias.md, mode corrige. Recalcul indépendant
 ## 5. Clôture
 - `./suivi set ALIAS correction corrige` (ou `bloque` + `./suivi set ALIAS note "…"`).
 - Compte rendu (10 lignes au plus) **sans aucun résultat** : nombre de questions, conventions retenues, ambiguïtés de l'énoncé, verdict de la revue, 2 ou 3 enseignements **génériques** (« le piège classique porte sur le sens de la dominance… »), sans valeur.
-- Suite : `/revision:td ALIAS` pour le faire seul (V3 ; si la commande n'existe pas encore, dis-le). Le corrigé est dans `corriges/NN_alias.md` pour après ta tentative.
+- `./suivi plan fait "corriger ALIAS"`.
+- Suite : `/revision:td ALIAS` pour le faire seul (une annale : `/revision:annale ALIAS`, en conditions d'examen). Le corrigé est dans `corriges/NN_alias.md` pour après ta tentative.
 
 ## Aide
 

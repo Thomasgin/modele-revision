@@ -71,9 +71,9 @@ Ne pose **pas** de question sur le PDF ni sur la langue : Markdown et français 
 
 ## 6. Analyse de l'examen et planning
 
-- S'il y a des annales ou des consignes : l'`analyste-examen` arrive en V4. Note : `./suivi attente ajouter analyste-examen "analyse des annales et consignes (V4)"`.
-- Ordre de travail : propose l'ordre des cours par `id` (`ordre` dans `projet.json`, liste d'alias), fais-le valider, écris-le.
-- `/revision:plan` arrive en V4 : `./suivi attente ajouter plan "planning à rebours (V4)"`.
+- S'il y a des annales ou des consignes : suis `/revision:analyser` (agent `revision:analyste-examen`, 5 à 10 min). Lance-le **en arrière-plan dès la fin du classement** (§2), pendant les questions sur l'examen et le domaine, et présente son résultat ici. Il confirme ou corrige les formats d'examen donnés à l'étape 3.
+- Ordre de travail : propose l'ordre des cours par `id`, en signalant les chapitres les plus présents à l'examen (`chapitres` de l'analyse) ; fais-le valider et écris-le (`ordre` dans `projet.json`, liste d'alias).
+- **Planning** : suis `/revision:plan` (proposition, ajustement, validation). Session non interactive : laisse le plan proposé non validé, et `./suivi attente ajouter valider-plan "plan proposé dans journal/plan.json, à valider avec /revision:plan"`.
 
 ## 7. CLAUDE.md et fin
 
@@ -95,10 +95,11 @@ Ne pose **pas** de question sur le PDF ni sur la langue : Markdown et français 
 3. questions sur la matière, la date et le format de l'examen, tes objectifs, ton temps ;
 4. contrôle de complétude des sources ;
 5. choix du module de vérification et des étiquettes de notions ; repérage des conventions du cours (sens de l'optimisation, notations…), que tu valides ;
-6. écriture de `projet.json` et `CLAUDE.md`.
+6. analyse des annales (format, barème, notions qui reviennent) et planning jusqu'à l'examen, que tu valides ;
+7. écriture de `projet.json` et `CLAUDE.md`.
 
 **Ce qu'elle écrit** : toute l'arborescence du projet, `projet.json`, `CLAUDE.md`, `.claude/settings.json` (protection des originaux), `./doc`, `./suivi`, `venv/`, `sources/` (originaux classés, registre, textes extraits), `domaine/`, `journal/`.
-**Agents lancés** : auditeur (repérage des conventions).
+**Agents lancés** : auditeur (repérage des conventions), analyste-examen (s'il y a des annales ou des consignes).
 **Erreurs courantes** :
 - « projet déjà démarré » : utiliser `/revision:ajouter` pour de nouveaux documents ;
 - photos de notes manuscrites : elles restent dans `depot/` jusqu'à la numérisation (V8) ;
