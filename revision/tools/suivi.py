@@ -14,6 +14,8 @@ Progression
       TYPE : qcm interro td exercice repetition question-cours annale oral examen
   ./suivi bilan [--u ALIAS]                      scores par source et par notion, notions faibles
   ./suivi revoir [--n 10] [--u ALIAS]            éléments à revoir aujourd'hui (répétition espacée)
+  ./suivi historique --u ALIAS [--kind td] [--n 50]
+                                                 dernières réponses (pour reprendre une séance là où elle s'est arrêtée)
 
 QCM (banques qcm/NN_alias.json)
   ./suivi tirer --u ALIAS|tout [--n 8] [--type concept,calcul] [--diff 2] [--multi|--simple] [--ids a,b] [--seed S]
@@ -276,6 +278,20 @@ def cmd_revoir(S: Suivi, a):
                           "historique": it["scores"], "reussites_consecutives": it["streak"]}, ensure_ascii=False))
 
 
+def cmd_historique(S: Suivi, a):
+    alias = S.P.entree(a.u)["alias"]
+    ev = [x for x in S.events() if x["u"] == alias and (not a.kind or x["kind"] == a.kind)]
+    if not ev:
+        print(f"Aucune réponse enregistrée pour {alias}" + (f" ({a.kind})" if a.kind else "") + ".")
+        return
+    faits = {}
+    for x in ev:
+        faits[x["qid"] or x["q"]] = x
+    print(f"{len(ev)} réponse(s), {len(faits)} question(s) distincte(s) — dernières :")
+    for x in ev[-a.n:]:
+        print(f"  {x['date']}  {x['kind']:<10} {x['score']:<4g} {x['qid'] or '-':<22} {x['q'][:70]}")
+
+
 # ----------------------------------------------------------------------------- QCM
 def cmd_tirer(S: Suivi, a):
     rng = random.Random(a.seed)
@@ -415,6 +431,8 @@ def main():
     s.set_defaults(f=cmd_record)
     s = sp.add_parser("bilan"); s.add_argument("--u"); s.set_defaults(f=cmd_bilan)
     s = sp.add_parser("revoir"); s.add_argument("--n", type=int, default=10); s.add_argument("--u"); s.set_defaults(f=cmd_revoir)
+    s = sp.add_parser("historique"); s.add_argument("--u", required=True); s.add_argument("--kind")
+    s.add_argument("--n", type=int, default=50); s.set_defaults(f=cmd_historique)
     s = sp.add_parser("tirer"); s.add_argument("--u", required=True); s.add_argument("--n", type=int, default=8)
     s.add_argument("--type"); s.add_argument("--diff", type=int); s.add_argument("--ids"); s.add_argument("--seed", type=int)
     g = s.add_mutually_exclusive_group(); g.add_argument("--multi", action="store_true"); g.add_argument("--simple", action="store_true")

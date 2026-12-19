@@ -1,5 +1,5 @@
 {
   "name": "revision",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Moteur de révision pour toute matière : sources lues fidèlement, contenus produits puis vérifiés par un second agent, corrigés cachés, entraînement interactif, répétition espacée."
 }

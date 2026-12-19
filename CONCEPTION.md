@@ -1,6 +1,6 @@
 # Modèle de révision — document de conception
 
-> Version 0.5 · 2026-12-19 · statut : **V2 construite et testée** (6 agents de production, `/revision:cours`, `/revision:corriger`, `/revision:pdf`, `./verif`, `./pdf`, 16 tests automatiques ; une fiche, sa banque de QCM, un corrigé et un PDF produits et relus dans `essais/v1`, chaîne complète en 50 min) ; prochaine étape : V3
+> Version 0.6 · 2026-12-19 · statut : **V3 construite et testée** (7 skills d'apprentissage, agent `exo-maker`, règles communes `docs/seance.md`, 20 tests automatiques ; une séance de chaque skill jouée dans `essais/v1`, 12 réponses enregistrées par `./suivi`) ; prochaine étape : V4
 > Changements depuis la 0.1 : plugin renommé `revision` ; permissions limitées aux originaux (§4.1) ; plages d'`id` rééquilibrées (§4.3) ; Markdown par défaut, PDF à la demande ; diaporama de l'oral intégré ; dépôt versionné avec git ; étapes de construction rendues indépendantes (§11) ; skill d'aide `/revision:aide` (§6.5) ; compatibilité Windows et question du système dans `/revision:demarrer` (§3.4, §9), Windows reporté en V7 ; numérisation des manuscrits passée en dernière version (V8) ; projet d'essai choisi (§12).
 > Origine : l'environnement « info Quantique » (`~/ING3/info Quantique`), généralisé à toute matière et tout type d'examen.
 > Forme retenue : un **plugin Claude Code** (le moteur) + un **dossier par matière** (les données).
@@ -593,7 +593,7 @@ domaine/
 | V0 ✅ | `git init` du dépôt, `.gitignore` ; squelette du plugin et de la place de marché ; `doctool.py` (dont `classer`, empreintes sha256) et `suivi.py` généralisés ; `methode.md` ; gabarits ; `/revision:aide` et `aide.py` (l'aide grandit ensuite avec chaque version) | Plugin installé dans un projet de test, `./doc` et `./suivi` fonctionnent (outils en Python avec PyMuPDF et Pillow, sans programme Linux appelé), `/revision:aide` liste les commandes existantes et `aide.py --verifier` passe, premier commit étiqueté `v0.1.0` |
 | V1 ✅ | `/revision:demarrer`, `/revision:ajouter`, registre, permissions (§4.1), contrôle de complétude, modules `calcul-sympy` et `sources` | Un projet créé de bout en bout à partir d'un `depot/` ; un `Write` sur un original est refusé |
 | V2 ✅ | Agents de production + `/revision:cours`, `/revision:corriger` ; latexeur + `fidelite.py` + `/revision:pdf` | Une fiche et un corrigé produits et relus en Markdown ; l'un des deux compilé en PDF à la demande, fidélité contrôlée |
-| V3 | Skills d'apprentissage reprises (`td`, `exercice`, `explique`, `interro`, `qcm`, `repetition`, `bilan`) | Une séance de chaque, enregistrée par `./suivi` |
+| V3 ✅ | Skills d'apprentissage reprises (`td`, `exercice`, `explique`, `interro`, `qcm`, `repetition`, `bilan`) | Une séance de chaque, enregistrée par `./suivi` |
 | V4 | Examen : `analyste-examen`, `/revision:analyser`, `/revision:annale`, `cours-maker`, `/revision:question-cours`, `/revision:plan` | Un examen blanc corrigé selon le barème |
 | V5 | Oral : `oral-maker`, `diaporama.py` + fidélité `.pptx`, `/revision:oral-prep`, `/revision:oral` | Un diaporama généré et contrôlé, une simulation de jury complète |
 | V6 | Module `quantique` extrait de qlib ; essai sur une copie du projet quantique (sans toucher l'original) | Mêmes résultats que l'environnement actuel sur un TD |
@@ -623,6 +623,16 @@ Le projet `~/ING3/info Quantique` **n'est pas modifié** : il sert de référenc
 - Le latexeur passe de Haiku à **Sonnet** (§5.1) ; le relecteur passe à **Opus** (il était Sonnet dans le projet quantique).
 - Le suivi d'un cours a un second champ, `qcm` (`absent | brouillon | valide`).
 - `/revision:cours` note `questions-cours` en attente (V4) quand ce format est à l'examen.
+- **Conventions au démarrage** (ajouté après V2) : `/revision:demarrer` lance l'auditeur en mode `conventions` et les fait valider (les plus lourdes de conséquences d'abord) ; `/revision:cours` ne le fait plus que pour un projet plus ancien. Ce qui n'est pas tranché reste en attente (`valider-conventions`) et revient au premier `/revision:cours` ou `/revision:corriger` qui en dépend.
+
+**Constats de V3** (intégrés au code) :
+- **Règles communes** des séances dans `docs/seance.md` (une question par message, vérification par script dans `journal/brouillons/` avant tout verdict, ✅/🟡/❌ en pointant l'étape fausse sans donner la valeur, barème des indices, enregistrement silencieux, corrigés cachés, questions à choix avec ou sans AskUserQuestion) : chaque skill ne garde que ce qui lui est propre.
+- Barème : juste au second essai après une erreur pointée = 0,5 (règle appliquée spontanément pendant l'essai, puis écrite).
+- **`./suivi historique --u ALIAS [--kind]`** : reprise d'un TD ou d'une réserve d'exercices là où l'utilisateur s'est arrêté (`stop`).
+- **`exo-maker`** et `docs/formats/exercice.md` : réserve `exercices/NN_alias.md` (identifiants `EX-NNN` continus, indices gradués en `<details>`), vérifiée par `scripts/exercices/NN_alias.py` avant d'être posée.
+- `/revision:repetition` repose les mêmes questions de banque (QCM, TD, exercices, par leur `qid`) et reformule les questions ouvertes ; les deux QCM ratés en séance ont été réussis en répétition et repoussés au lendemain.
+- `/revision:bilan` répare aussi `CLAUDE.md` (blocs automatiques) après une mise à jour du plugin : un projet créé avant V3 n'aurait sinon jamais vu `exo-maker`.
+- Essai non interactif à plusieurs tours : `claude -p … --output-format json`, puis `claude -p --resume SESSION "réponse"` pour chaque réponse de l'étudiant.
 
 Le dépôt est versionné avec git : un commit par étape, une étiquette par version (`v0.1.0` pour V0…), la version de `plugin.json` alignée sur l'étiquette.
 

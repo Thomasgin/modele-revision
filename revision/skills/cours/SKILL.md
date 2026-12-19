@@ -15,7 +15,9 @@ Les retouches passent par **le même agent** : SendMessage à son identifiant si
 ## 0. Préparation
 - `./suivi etat` et `./doc list`. Cible `suivant` : le premier cours de `ordre` (`projet.json`) dont la fiche n'est pas `valide`. Un alias qui n'est pas de type `cours` : pour un TD ou une annale, propose `/revision:corriger`.
 - Fiche précédente dans l'ordre pas encore `valide` : signale-le (chaque fiche renvoie aux précédentes), sans bloquer.
-- **Conventions** : si `./suivi attente` contient `conventions`, lance d'abord `revision:auditeur` : « Mode conventions : complète domaine/conventions.md à partir des cours du projet. » Puis `./suivi attente retirer conventions`. Montre à l'utilisateur les conventions ajoutées (« à valider ») et demande-lui de les valider ou de les corriger ; passe les validées en « validée » dans `domaine/conventions.md`. S'il ne peut pas répondre maintenant (ou session non interactive) : `./suivi attente ajouter valider-conventions "conventions à valider dans domaine/conventions.md"`, et continue.
+- **Conventions** : elles sont repérées et validées par `/revision:demarrer`.
+  - Projet démarré avant (`./suivi attente` contient `conventions`) : lance d'abord `revision:auditeur` : « Mode conventions : complète domaine/conventions.md à partir des cours du projet. », puis `./suivi attente retirer conventions`, et fais valider comme ci-dessous.
+  - `./suivi attente` contient `valider-conventions` : propose de valider d'abord les conventions qui touchent ce chapitre (même procédure que `/revision:demarrer` étape 5.4) ; si l'utilisateur ne veut pas maintenant, continue en signalant au rédacteur les conventions encore « à valider ».
 - `tout` : dans l'ordre de `ordre`, **au plus 3 chapitres en parallèle**, jamais deux agents sur le même fichier ; propose une pause entre deux lots.
 - Langue : « en anglais » (ou autre) dans les arguments → transmets-la aux agents ; sinon `langue_sortie`.
 - `./suivi set ALIAS fiche brouillon`.
@@ -58,7 +60,7 @@ Suis `/revision:pdf fiches/NN_alias.md` (latexeur → compilation → fidélité
 - `/revision:cours tout` : tous les chapitres, par lots de 3 ;
 - options : `--sans-qcm`, une langue (« en anglais »).
 
-**Ce qu'elle écrit** : `fiches/NN_alias.md`, `qcm/NN_alias.json`, `scripts/fiches/`, `scripts/qcm/`, `journal/revues/`, l'état dans `./suivi` ; au premier appel, `domaine/conventions.md`.
-**Agents lancés** : auditeur (conventions, une fois), redacteur-fiche, relecteur, qcm-maker ; latexeur si PDF.
+**Ce qu'elle écrit** : `fiches/NN_alias.md`, `qcm/NN_alias.json`, `scripts/fiches/`, `scripts/qcm/`, `journal/revues/`, l'état dans `./suivi`.
+**Agents lancés** : redacteur-fiche, relecteur, qcm-maker ; latexeur si PDF.
 **Durée** : 10 à 30 minutes par chapitre.
 **Erreurs courantes** : alias d'un TD (utiliser `/revision:corriger`) ; un relecteur qui demande deux fois des corrections : le point est fait avec toi avant d'aller plus loin.

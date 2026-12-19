@@ -63,7 +63,11 @@ Ne pose **pas** de question sur le PDF ni sur la langue : Markdown et français 
    Les modules `code-python`, `sql`, `quantique` ne sont pas encore disponibles : si la matière en relève, dis-le et prends `sources` (+ `calcul-sympy` si pertinent) en attendant.
 2. Après confirmation : `python3 "${CLAUDE_PLUGIN_ROOT}/tools/installer.py" . --domaine <m1,m2>` (installe aussi les dépendances).
 3. **Étiquettes de notions** : à partir des plans des cours (`./doc toc <alias>`), propose 10 à 30 étiquettes courtes (minuscules, tirets : `dominance-pareto`, `crowding-distance`, `nsga-ii`…), chacune rattachée à une notion du cours. Fais valider la liste (« Valider » / « Je modifie »), puis écris-la dans `domaine/etiquettes.txt`, une par ligne, en gardant la ligne de commentaire du haut.
-4. **Conventions** : leur repérage revient à l'agent `auditeur` (V2). Note : `./suivi attente ajouter conventions "repérage des conventions par l'auditeur (V2)"`.
+4. **Conventions** (avant toute fiche ou corrigé, pour qu'ils partent de conventions validées) :
+   - lance l'agent `revision:auditeur` : « Mode conventions : complète domaine/conventions.md à partir des cours du projet. » (5 à 10 minutes ; annonce-le) ;
+   - présente à l'utilisateur les conventions ajoutées, **les plus lourdes de conséquences d'abord** (sens de l'optimisation, définitions qui varient selon les auteurs, notations ambiguës), chacune avec sa source `alias p.N`, et ce que l'auditeur propose ;
+   - fais-les valider (AskUserQuestion, au plus 4 par série : « Valider » / « Corriger ») ; passe chaque convention validée en **validée** dans `domaine/conventions.md`, corrige les autres selon la réponse, en gardant la source ;
+   - ce que l'utilisateur ne peut pas trancher maintenant (ou session non interactive) reste « à valider », et : `./suivi attente ajouter valider-conventions "N convention(s) à valider dans domaine/conventions.md"`.
 
 ## 6. Analyse de l'examen et planning
 
@@ -85,16 +89,16 @@ Ne pose **pas** de question sur le PDF ni sur la langue : Markdown et français 
 **Avant de la lancer** : le dossier du projet doit exister, contenir tes documents dans `depot/`, et le plugin doit y être activé. Le plus simple :
 `python3 ~/modele-revision/nouveau_projet.py ~/ING3/ma-matiere --depuis ~/mes-documents`, puis ouvrir Claude dans ce dossier.
 
-**Déroulement** (10 à 20 minutes, quelques questions) :
+**Déroulement** (20 à 30 minutes, quelques questions) :
 1. système (Windows ou Linux) puis installation automatique ;
 2. classement de tes documents (tu confirmes le tableau proposé) ;
 3. questions sur la matière, la date et le format de l'examen, tes objectifs, ton temps ;
 4. contrôle de complétude des sources ;
-5. choix du module de vérification et des étiquettes de notions ;
+5. choix du module de vérification et des étiquettes de notions ; repérage des conventions du cours (sens de l'optimisation, notations…), que tu valides ;
 6. écriture de `projet.json` et `CLAUDE.md`.
 
 **Ce qu'elle écrit** : toute l'arborescence du projet, `projet.json`, `CLAUDE.md`, `.claude/settings.json` (protection des originaux), `./doc`, `./suivi`, `venv/`, `sources/` (originaux classés, registre, textes extraits), `domaine/`, `journal/`.
-**Agents lancés** : aucun en V1.
+**Agents lancés** : auditeur (repérage des conventions).
 **Erreurs courantes** :
 - « projet déjà démarré » : utiliser `/revision:ajouter` pour de nouveaux documents ;
 - photos de notes manuscrites : elles restent dans `depot/` jusqu'à la numérisation (V8) ;

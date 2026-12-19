@@ -23,7 +23,7 @@ Les retouches passent par **le même agent** : SendMessage à son identifiant si
 ## 1. Audit — `revision:auditeur`
 Consigne : « Audit de ALIAS. Écris journal/audits/NN_alias.md. »
 Une ambiguïté à fort enjeu (deux lectures qui changent le résultat) relève de l'utilisateur : AskUserQuestion ; sinon garde le choix de l'auditeur et note-le dans *Décisions de l'utilisateur* de `CLAUDE.md` comme « choix par défaut ».
-Conventions ajoutées « à valider » dans `domaine/conventions.md` : montre-les à l'utilisateur à la fin (compte rendu).
+Conventions ajoutées « à valider » dans `domaine/conventions.md` : montre-les à l'utilisateur et fais-les valider (même procédure que `/revision:demarrer` étape 5.4), **avant le correcteur** si elles changent un résultat ; sinon à la fin (compte rendu), et `./suivi attente ajouter valider-conventions "…"` si elles restent à valider.
 
 ## 2. Corrigé — `revision:correcteur`
 Consigne : « Corrige ALIAS à partir de journal/audits/NN_alias.md : scripts d'abord, puis corrigé et journal. »

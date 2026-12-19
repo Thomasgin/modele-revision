@@ -28,7 +28,7 @@ DOMAINES = PLUGIN / "domaines"
 DOSSIERS = ["depot/originaux", "sources/txt", "sources/pages", "domaine", "fiches", "corriges", "qcm",
             "exercices", "questions-cours", "oral", "scripts", "journal/audits", "journal/corrections",
             "journal/revues", "journal/analyses", "journal/apercus", "latex/fiches", "latex/corriges",
-            "scripts/fiches", "scripts/qcm"] + [f"sources/{t['dossier']}" for t in TYPES.values()]
+            "scripts/fiches", "scripts/qcm", "scripts/exercices", "journal/brouillons"] + [f"sources/{t['dossier']}" for t in TYPES.values()]
 
 SH = """#!/usr/bin/env sh
 # Script d'appel du plugin revision : ./{nom} <commande> …  (./{nom} -h). Écrit par installer.py.
@@ -154,7 +154,7 @@ def main():
         print(f"  {n} règle(s) de protection des originaux ajoutée(s) à .claude/settings.json")
     g = root / ".gitignore"
     if not g.exists():
-        ecrire_texte(g, "venv/\n__pycache__/\n*.tmp\njournal/apercus/\n")
+        ecrire_texte(g, "venv/\n__pycache__/\n*.tmp\njournal/apercus/\njournal/brouillons/\n")
     ecrire_scripts(root)
     extra = installer_domaines(root, [x.strip() for x in a.domaine.split(",") if x.strip()]) if a.domaine else []
     if not a.sans_venv:
