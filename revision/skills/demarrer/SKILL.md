@@ -20,10 +20,10 @@ Si tu ne peux pas poser de question (aucun outil AskUserQuestion, session non in
 
 ## 1. Système d'exploitation, puis installation
 
-1. Détecte le système : `python3 -c "import platform; print(platform.system())"` (sous Windows : `py -3 -c …`).
-2. **Question** (AskUserQuestion) : « Quel système utilises-tu pour ce projet ? » — options `Linux` et `Windows`, la valeur détectée en premier avec « (détecté) ». Windows : préviens que la compatibilité Windows est prévue en V7 et pas encore testée.
+1. Détecte le système : `uname -s` (`Linux` → linux ; `MINGW…` ou `MSYS…` → windows : sous Windows, le Bash de Claude Code est Git Bash).
+2. **Question** (AskUserQuestion) : « Quel système utilises-tu pour ce projet ? » — options `Linux` et `Windows`, la valeur détectée en premier avec « (détecté) ». Windows : pris en charge depuis V7 ; dis que les commandes s'écrivent `./doc …` ici et `.\doc …` dans PowerShell (scripts `.cmd`).
 3. Lance l'installation (crée l'arborescence, `projet.json`, les permissions qui protègent les originaux, `./doc`, `./suivi`, le `venv` avec ses bibliothèques ; une à deux minutes) :
-   `python3 "${CLAUDE_PLUGIN_ROOT}/tools/installer.py" . --systeme <linux|windows>`
+   `sh "${CLAUDE_PLUGIN_ROOT}/tools/lancer" installer.py . --systeme <linux|windows>`
 4. Contrôle : `./doc environnement --rapport`. Une bibliothèque requise manquante bloque : affiche l'erreur et arrête-toi. Un programme facultatif absent (LaTeX, LibreOffice…) ne bloque pas : dis simplement ce qui sera indisponible.
 
 ## 2. Classement des documents de `depot/`
@@ -62,7 +62,7 @@ Une épreuve orale s'écrit `{"type": "oral", "duree_min": 15, "questions_min": 
    - `calcul-sympy` (fourni) : il y a des calculs à refaire (maths, physique, optimisation, probabilités…) ;
    - `sources` (fourni) : contenu surtout de cours, de définitions, de raisonnements rédigés ; **toujours utile** en complément ;
    - un module **créé à la demande** quand la matière a ses propres outils (code, SQL, graphes, statistiques, apprentissage, logique, quantique, optimisation… ou un nom libre) : `./suivi domaine proposer` donne des indices tirés des sources, `./suivi domaine catalogue` le catalogue (non exhaustif). Il se crée après l'installation (point 2bis).
-2. Après confirmation : `python3 "${CLAUDE_PLUGIN_ROOT}/tools/installer.py" . --domaine <m1,m2>` (installe aussi les dépendances).
+2. Après confirmation : `sh "${CLAUDE_PLUGIN_ROOT}/tools/lancer" installer.py . --domaine <m1,m2>` (installe aussi les dépendances).
 2bis. Module créé à la demande retenu : suis `/revision:domaine NOM` §2 à §3 (création, puis agent `revision:module-maker` lancé **en arrière-plan** pendant les étiquettes et les conventions ; ses conventions rejoignent la validation du point 4).
 3. **Étiquettes de notions** : à partir des plans des cours (`./doc toc <alias>`), propose 10 à 30 étiquettes courtes (minuscules, tirets : `dominance-pareto`, `crowding-distance`, `nsga-ii`…), chacune rattachée à une notion du cours. Fais valider la liste (« Valider » / « Je modifie »), puis écris-la dans `domaine/etiquettes.txt`, une par ligne, en gardant la ligne de commentaire du haut.
 4. **Conventions** (avant toute fiche ou corrigé, pour qu'ils partent de conventions validées) :
@@ -80,17 +80,17 @@ Une épreuve orale s'écrit `{"type": "oral", "duree_min": 15, "questions_min": 
 
 ## 7. CLAUDE.md et fin
 
-1. Écris le CLAUDE.md du projet : `python3 "${CLAUDE_PLUGIN_ROOT}/tools/claude_md.py"`. Puis complète à la main la section **Décisions de l'utilisateur** (outil Edit) avec ce qui a été décidé pendant le démarrage (classements corrigés, réponses « à confirmer », choix du domaine).
+1. Écris le CLAUDE.md du projet : `sh "${CLAUDE_PLUGIN_ROOT}/tools/lancer" claude_md.py`. Puis complète à la main la section **Décisions de l'utilisateur** (outil Edit) avec ce qui a été décidé pendant le démarrage (classements corrigés, réponses « à confirmer », choix du domaine).
 2. Contrôles finaux : `./doc empreintes` et `./suivi etat`.
 3. Résume en quelques lignes : sources classées (par type), examen (date, J-n, formats), domaine, étapes en attente.
-4. Prochaine étape : `/revision:cours` sur le premier chapitre de l'ordre de travail. Si cette commande n'est pas encore construite (`python3 "${CLAUDE_PLUGIN_ROOT}/tools/aide.py" liste`), dis-le et propose `/revision:aide que-faire`.
+4. Prochaine étape : `/revision:cours` sur le premier chapitre de l'ordre de travail. Si cette commande n'est pas encore construite (`sh "${CLAUDE_PLUGIN_ROOT}/tools/lancer" aide.py liste`), dis-le et propose `/revision:aide que-faire`.
 
 ## Aide
 
 **À quoi elle sert** : créer un projet de révision complet à partir des documents déposés dans `depot/`.
 
 **Avant de la lancer** : le dossier du projet doit exister, contenir tes documents dans `depot/`, et le plugin doit y être activé. Le plus simple :
-`python3 ~/modele-revision/nouveau_projet.py ~/ING3/ma-matiere --depuis ~/mes-documents`, puis ouvrir Claude dans ce dossier.
+`python3 ~/modele-revision/nouveau_projet.py ~/ING3/ma-matiere --depuis ~/mes-documents` (sous Windows, dans PowerShell : `py -3 C:\dev\modele-revision\nouveau_projet.py C:\cours\ma-matiere --depuis C:\Users\moi\Documents\cours`), puis ouvrir Claude dans ce dossier.
 
 **Déroulement** (20 à 30 minutes, quelques questions) :
 1. système (Windows ou Linux) puis installation automatique ;

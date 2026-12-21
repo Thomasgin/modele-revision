@@ -24,7 +24,7 @@ Réponds en français, en tutoyant l'utilisateur.
    - consignes d'oral : propose `/revision:oral-prep` (et retire l'étape en attente `oral` si elle existe) ;
    - nouvelle annale ou consigne : propose `/revision:analyser` (l'analyse de l'examen et les priorités changent), puis de refaire le plan s'il y en a un ;
    - corrigé officiel d'un TD déjà corrigé : il faudra le confronter au corrigé produit (V2) → `./suivi set <alias-du-td> note "corrigé officiel ajouté : à confronter"`.
-7. **CLAUDE.md** : `python3 "${CLAUDE_PLUGIN_ROOT}/tools/claude_md.py"` (met à jour le tableau des sources, conserve les décisions).
+7. **CLAUDE.md** : `sh "${CLAUDE_PLUGIN_ROOT}/tools/lancer" claude_md.py` (met à jour le tableau des sources, conserve les décisions).
 8. **Résumé** : ce qui a été ajouté (id, alias, type, pages), ce qui reste dans `depot/` et pourquoi, et la prochaine étape conseillée (`/revision:aide que-faire`).
 
 ## Aide

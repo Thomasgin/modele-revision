@@ -4,12 +4,15 @@ from __future__ import annotations
 import json
 
 import re
-import shutil
 from pathlib import Path
 
 import pytest
 
 from test_v0 import TOOLS, pdf, projet, run  # noqa: F401
+
+import sys  # noqa: E402
+sys.path.insert(0, str(TOOLS))
+from commun import programme  # noqa: E402
 
 PLUGIN = TOOLS.parent
 
@@ -73,7 +76,7 @@ L'ensemble des images des solutions non dominées \source{moea p.5}.
 """
 
 
-@pytest.mark.skipif(not shutil.which("latexmk"), reason="LaTeX absent")
+@pytest.mark.skipif(not programme("lualatex"), reason="LaTeX absent")
 def test_pdf_compiler_et_fidelite(projet: Path):
     (projet / "fiches").mkdir(exist_ok=True)
     md = projet / "fiches" / "04_moea.md"

@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import sys
 import unicodedata
 from pathlib import Path
@@ -37,6 +38,38 @@ for _flux in (sys.stdout, sys.stderr):                     # console Windows (cp
         pass
 
 
+WINDOWS = sys.platform == "win32"
+
+
+def _dossiers_windows() -> list[Path]:
+    """Dossiers d'installation habituels sous Windows, que les installateurs n'ajoutent pas toujours au PATH
+    (constaté en V7 : LibreOffice installé dans Program Files, absent du PATH)."""
+    pf = [Path(os.environ.get(v, d)) for v, d in (("ProgramFiles", r"C:\Program Files"),
+                                                   ("ProgramFiles(x86)", r"C:\Program Files (x86)"))]
+    local = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+    d = [p / "LibreOffice" / "program" for p in pf]
+    d += [local / "Programs" / "MiKTeX" / "miktex" / "bin" / "x64"] + [p / "MiKTeX" / "miktex" / "bin" / "x64" for p in pf]
+    for tl in sorted(Path("C:/texlive").glob("*/bin/*"), reverse=True):      # C:\texlive\2025\bin\windows
+        d.append(tl)
+    d += [local / "Pandoc"] + [p / "Pandoc" for p in pf]
+    d += [p / "Git" / "bin" for p in pf] + [p / "Git" / "cmd" for p in pf]
+    return d
+
+
+def programme(*noms: str) -> str | None:
+    """Chemin du premier programme trouvé : dans le PATH, puis (Windows) dans les dossiers d'installation habituels."""
+    for n in noms:
+        if (p := shutil.which(n)):
+            return p
+    if WINDOWS:
+        for n in noms:
+            for d in _dossiers_windows():
+                for ext in (".exe", ".cmd", ".bat", ""):
+                    if (d / f"{n}{ext}").is_file():
+                        return str(d / f"{n}{ext}")
+    return None
+
+
 def die(msg: str, code: int = 2) -> NoReturn:
     print(f"ERREUR: {msg}", file=sys.stderr)
     sys.exit(code)
@@ -56,7 +89,7 @@ def racine_projet() -> Path:
 
 
 def lire_texte(p: Path) -> str:
-    return p.read_text(encoding="utf-8")
+    return p.read_text(encoding="utf-8-sig")              # BOM toléré (Bloc-notes, PowerShell 5 sous Windows)
 
 
 def ecrire_texte(p: Path, texte: str) -> None:

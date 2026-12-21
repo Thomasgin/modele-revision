@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import os
 import platform
 import re
 import shutil
@@ -42,7 +43,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from commun import TYPES, Projet, die, ecrire_texte, lire_texte, sha256, slug  # noqa: E402
+from commun import TYPES, WINDOWS, Projet, die, ecrire_texte, lire_texte, programme, sha256, slug  # noqa: E402
 
 MARK = re.compile(r"^=== page (\d+) ===$", re.M)
 EXT_LISIBLES = {".pdf"}
@@ -65,7 +66,7 @@ def nom(e: dict) -> str:
 
 # ----------------------------------------------------------------------------- lecture
 def soffice() -> str | None:
-    return shutil.which("soffice") or shutil.which("libreoffice")
+    return programme("soffice", "libreoffice")
 
 
 def pdf_de(P: Projet, e: dict) -> Path | None:
@@ -82,9 +83,11 @@ def pdf_de(P: Projet, e: dict) -> Path | None:
     so = soffice()
     if not so:
         return None
-    with tempfile.TemporaryDirectory() as tmp:
-        r = subprocess.run([so, "--headless", "--convert-to", "pdf", "--outdir", tmp, str(src)],
-                           capture_output=True, text=True, timeout=300)
+    with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as prof:
+        # profil LibreOffice à part : la conversion marche même si LibreOffice est déjà ouvert (Windows surtout)
+        r = subprocess.run([so, "-env:UserInstallation=" + Path(prof).as_uri(), "--headless", "--convert-to", "pdf",
+                            "--outdir", tmp, str(src)],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)   # Windows : messages en cp1252
         produit = Path(tmp) / f"{src.stem}.pdf"
         if r.returncode != 0 or not produit.exists():
             print(f"-- {e['alias']}: conversion LibreOffice échouée ({r.stderr.strip()[:200]})", file=sys.stderr)
@@ -423,6 +426,50 @@ BIBLIOTHEQUES = [("pymupdf", "pymupdf", True, "lecture et rendu des PDF"),
 PROGRAMMES = [(("latexmk",), "PDF à la demande"), (("lualatex", "pdflatex", "xelatex"), "PDF à la demande"),
               (("soffice", "libreoffice"), ".docx/.pptx → PDF"), (("pandoc",), ".docx → Markdown"),
               (("git",), "versions")]
+INSTALLER = {                               # commande d'installation d'un programme absent, par système
+    "linux": {"latexmk": "sudo apt install texlive-luatex texlive-lang-french latexmk",
+              "lualatex": "sudo apt install texlive-luatex texlive-lang-french",
+              "soffice": "sudo apt install libreoffice", "pandoc": "sudo apt install pandoc", "git": "sudo apt install git"},
+    "windows": {"latexmk": "winget install MiKTeX.MiKTeX (latexmk demande aussi Perl : winget install StrawberryPerl.StrawberryPerl ; "
+                           "sans lui, ./pdf lance LuaLaTeX directement)",
+                "lualatex": "winget install MiKTeX.MiKTeX", "soffice": "winget install TheDocumentFoundation.LibreOffice",
+                "pandoc": "winget install JohnMacFarlane.Pandoc", "git": "winget install Git.Git"},
+}
+
+
+def controles_windows(P) -> tuple[list[str], list[str]]:
+    """Points propres à Windows (CONCEPTION.md §3.4) : lignes du rapport et problèmes bloquants."""
+    lignes, bloquants = [], []
+    bash = os.environ.get("CLAUDE_CODE_GIT_BASH_PATH") or programme("bash")
+    lignes.append(f"- Git Bash (shell de Claude Code et des hooks) : {bash or 'ABSENT'}")
+    if not bash:
+        bloquants.append("Git Bash (winget install Git.Git)")
+    py = shutil.which("python")
+    if py and "WindowsApps" in py:
+        lignes.append(f"- « python » du PATH : {py}  ← alias du Microsoft Store, à désactiver "
+                      "(Paramètres > Applications > Alias d'exécution) ; le plugin utilise `py -3` ou le venv")
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\FileSystem") as k:
+            longs = winreg.QueryValueEx(k, "LongPathsEnabled")[0] == 1
+    except OSError:
+        longs = False
+    lignes.append("- Chemins longs (> 260 caractères) : " + ("activés" if longs else
+                  "non activés — garder le projet et le plugin dans des dossiers courts (ex. C:\\cours\\matiere)"))
+    git = programme("git")
+    if git:                     # git ignore le réglage de Windows : sans core.longpaths, un clone profond échoue
+        r = subprocess.run([git, "config", "--get", "core.longpaths"], capture_output=True, text=True)
+        if r.stdout.strip().lower() != "true":
+            lignes.append("- git core.longpaths : non — `git config --global core.longpaths true` "
+                          "(sinon « Filename too long » au clone dans un dossier profond)")
+    manquants = [n for n, _ in OUTILS_PROJET if not (P.root / f"{n}.cmd").exists()]
+    lignes.append("- Scripts .cmd (PowerShell : .\\doc …) : " + (f"MANQUANTS {', '.join(manquants)} — /revision:bilan"
+                                                                if manquants else "présents"))
+    lignes.append(f"- Encodage de la sortie : {sys.stdout.encoding} (PYTHONUTF8={os.environ.get('PYTHONUTF8', 'non posé')})")
+    return lignes, bloquants
+
+
+OUTILS_PROJET = (("doc", "doctool.py"), ("suivi", "suivi.py"), ("verif", "verif.py"), ("pdf", "pdf.py"))
 
 
 def cmd_environnement(P, a):
@@ -439,9 +486,15 @@ def cmd_environnement(P, a):
         if requis and not present:
             manque.append(pip)
         lignes.append(f"- {pip} : {'ok' if present else ('MANQUANT' if requis else 'absent (facultatif)')} — {role}")
+    conseils = INSTALLER.get(reel, INSTALLER["linux"])
     for noms, role in PROGRAMMES:
-        trouve = next((n for n in noms if shutil.which(n)), None)
-        lignes.append(f"- {'/'.join(noms)} : {trouve and shutil.which(trouve) or 'absent (facultatif)'} — {role}")
+        trouve = programme(*noms)
+        lignes.append(f"- {'/'.join(noms)} : {trouve or 'absent (facultatif)'} — {role}"
+                      + ("" if trouve else f" · installer : {conseils.get(noms[0], '?')}"))
+    bloquants = []
+    if WINDOWS:
+        lw, bloquants = controles_windows(P)
+        lignes += lw
     texte = "\n".join(lignes)
     print(texte)
     if a.rapport:
@@ -450,6 +503,8 @@ def cmd_environnement(P, a):
         print(f"→ {out.relative_to(P.root).as_posix()}")
     if manque or not ok_py:
         die(f"à installer dans le venv : {' '.join(manque) or '(Python 3.11+)'}", 1)
+    if bloquants:
+        die(f"à installer : {', '.join(bloquants)}", 1)
 
 
 def main():

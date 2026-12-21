@@ -28,14 +28,13 @@ from __future__ import annotations
 import argparse
 import os
 import re
-import shutil
 import subprocess
 import sys
 import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from commun import PLUGIN, Projet, die, lire_texte  # noqa: E402
+from commun import PLUGIN, WINDOWS, Projet, die, lire_texte, programme  # noqa: E402
 import diaporama  # noqa: E402
 
 sys.path.insert(0, str(PLUGIN / "lib"))
@@ -110,15 +109,30 @@ def cmd_compiler(P: Projet, a):
     tex = Path(a.tex).resolve()
     if not tex.exists():
         die(f"introuvable : {a.tex}")
-    if not shutil.which("latexmk"):
-        die("latexmk introuvable : installer TeX Live (Linux) ou MiKTeX (Windows) — voir /revision:aide pdf")
-    env = dict(os.environ, TEXINPUTS=str(PLUGIN / "latex") + "//" + os.pathsep)
-    r = subprocess.run(["latexmk", "-lualatex", "-interaction=nonstopmode", "-halt-on-error", "-file-line-error",
-                        tex.name], cwd=tex.parent, env=env, capture_output=True, text=True,
-                       encoding="utf-8", errors="replace", timeout=600)
+    lua, lmk = programme("lualatex"), programme("latexmk")
+    if not lua:
+        die("LuaLaTeX introuvable : installer TeX Live (Linux) ou MiKTeX (Windows) — voir /revision:aide pdf")
+    env = dict(os.environ, TEXINPUTS=str(PLUGIN / "latex") + "//" + os.pathsep,
+               PATH=str(Path(lua).parent) + os.pathsep + os.environ.get("PATH", ""))   # LaTeX hors du PATH (Windows)
+    # latexmk de MiKTeX a besoin d'un Perl installé à part ; sans lui, LuaLaTeX est lancé directement
+    avec_latexmk = bool(lmk) and not (WINDOWS and "miktex" in lmk.lower() and not programme("perl"))
+    opts = ["-interaction=nonstopmode", "-halt-on-error", "-file-line-error"]
     log = tex.with_suffix(".log")
-    journal = lire_texte(log) if log.exists() else ""
-    subprocess.run(["latexmk", "-c", tex.name], cwd=tex.parent, env=env, capture_output=True)
+    if avec_latexmk:
+        r = subprocess.run([lmk, "-lualatex", *opts, tex.name], cwd=tex.parent, env=env, capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=600)
+    else:
+        for _ in range(3):                                 # références et flottants : jusqu'à trois passes
+            r = subprocess.run([lua, *opts, tex.name], cwd=tex.parent, env=env, capture_output=True,
+                               text=True, encoding="utf-8", errors="replace", timeout=600)
+            if r.returncode != 0 or "Rerun" not in (log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""):
+                break
+    journal = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+    if avec_latexmk:
+        subprocess.run([lmk, "-c", tex.name], cwd=tex.parent, env=env, capture_output=True)
+    else:
+        for ext in (".aux", ".log", ".out", ".toc", ".fls", ".fdb_latexmk"):
+            tex.with_suffix(ext).unlink(missing_ok=True)
     pdf = tex.with_suffix(".pdf")
     if r.returncode != 0 or not pdf.exists():
         erreurs = [ln for ln in journal.splitlines() if re.match(r"^(!|.*:\d+: )", ln)][:15]
