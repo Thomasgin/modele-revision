@@ -9,10 +9,13 @@ Utilisé par pdf.py :
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from commun import programme  # noqa: E402
 
 TITRE = re.compile(r"^##\s+(A?\d+)\.\s+(.+?)\s*$")
 REGLAGE = re.compile(r"^<!--(.*)-->\s*$")
@@ -47,7 +50,7 @@ def plat(t: str) -> str:
 # ----------------------------------------------------------------------------- lecture du .md
 def lire(md: Path) -> tuple[dict, list[dict], list[str]]:
     """(en-tête, diapositives, erreurs de syntaxe)."""
-    lignes = md.read_text(encoding="utf-8").splitlines()
+    lignes = md.read_text(encoding="utf-8-sig").splitlines()
     meta, errs, slides = {}, [], []
     i = 0
     if lignes and lignes[0].strip() == "---":
@@ -329,7 +332,7 @@ def fidelite(md: Path, pptx: Path) -> tuple[list[str], str]:
 
 # ----------------------------------------------------------------------------- aperçu
 def en_pdf(pptx: Path, dossier: Path) -> Path:
-    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    soffice = programme("soffice", "libreoffice")
     if not soffice:
         raise RuntimeError("LibreOffice introuvable : pas d'aperçu du .pptx (le contrôle de fidélité suffit)")
     dossier.mkdir(parents=True, exist_ok=True)

@@ -73,7 +73,7 @@ def ajouter(P: Projet, nom: str, deps: list[str] | None = None, pip: bool = True
     if not NOM.match(nom):
         die(f"nom de module invalide {nom!r} : minuscules, chiffres et tirets (ex. mecanique-fluides)")
     if nom in fournis():
-        die(f"{nom!r} est un module fourni : python3 \"$PLUGIN/tools/installer.py\" . --domaine {nom}")
+        die(f"{nom!r} est un module fourni : sh \"$PLUGIN/tools/lancer\" installer.py . --domaine {nom}")
     root = P.root
     cfg = config(root)
     entree = next((m for m in catalogue() if m["nom"] == nom), None)
@@ -116,7 +116,7 @@ def ajouter(P: Projet, nom: str, deps: list[str] | None = None, pip: bool = True
                 f"étape en attente module-{nom}")
     if deps and pip:
         r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check", *deps],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode:
             die(f"pip install {' '.join(deps)} a échoué :\n{(r.stdout + r.stderr)[-800:]}")
         msgs.append(f"OK dépendances installées dans le venv : {', '.join(deps)}")

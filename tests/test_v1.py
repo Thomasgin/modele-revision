@@ -11,6 +11,9 @@ import pytest
 
 from test_v0 import TOOLS, pdf, projet, run  # noqa: F401  (fixture réutilisée)
 
+sys.path.insert(0, str(TOOLS))
+from commun import programme  # noqa: E402  (trouve aussi LibreOffice hors du PATH, Windows)
+
 RACINE = TOOLS.parent.parent
 
 
@@ -91,7 +94,7 @@ def test_nouveau_projet(tmp_path: Path):
     assert r.returncode != 0
 
 
-@pytest.mark.skipif(not (shutil.which("soffice") or shutil.which("libreoffice")), reason="LibreOffice absent")
+@pytest.mark.skipif(not programme("soffice", "libreoffice"), reason="LibreOffice absent")
 def test_docx(projet: Path):
     docx = pytest.importorskip("docx")
     d = docx.Document()

@@ -13,9 +13,9 @@ L'argument reçu est : `$ARGUMENTS`
 
 ## Sources de vérité (ne rien affirmer d'autre)
 
-- Liste des commandes, construites et prévues : `python3 "${CLAUDE_PLUGIN_ROOT}/tools/aide.py" liste`
-- Détail d'une commande : `python3 "${CLAUDE_PLUGIN_ROOT}/tools/aide.py" commande NOM`
-- Sujets : `python3 "${CLAUDE_PLUGIN_ROOT}/tools/aide.py" sujets`, puis `… sujet NOM`
+- Liste des commandes, construites et prévues : `sh "${CLAUDE_PLUGIN_ROOT}/tools/lancer" aide.py liste`
+- Détail d'une commande : `sh "${CLAUDE_PLUGIN_ROOT}/tools/lancer" aide.py commande NOM`
+- Sujets : `sh "${CLAUDE_PLUGIN_ROOT}/tools/lancer" aide.py sujets`, puis `… sujet NOM`
 - Règles générales : `${CLAUDE_PLUGIN_ROOT}/docs/methode.md`
 - Dans un projet (présence de `projet.json`) : `./suivi etat`, `./suivi revoir --n 5`, `./suivi attente`, `./doc inventaire`, `projet.json`.
 

@@ -25,7 +25,7 @@ Si `${CLAUDE_PLUGIN_ROOT}` n'est pas remplacé dans ce texte, le plugin est dans
 Les conventions ajoutées sont « à valider » : présente-les (les plus lourdes de conséquences d'abord, avec leur source `alias p.N`) et fais-les valider comme dans `/revision:demarrer` §5.4 ; ce qui reste à trancher : `./suivi attente ajouter valider-conventions "…"`.
 
 ## 5. Fin
-- `python3 "${CLAUDE_PLUGIN_ROOT}/tools/claude_md.py"` (le CLAUDE.md liste les modules) ; note le choix dans la section Décisions (date, module, raison).
+- `sh "${CLAUDE_PLUGIN_ROOT}/tools/lancer" claude_md.py` (le CLAUDE.md liste les modules) ; note le choix dans la section Décisions (date, module, raison).
 - Résumé : module, ce que sa bibliothèque sait faire, conventions à valider, et ce qui change pour les agents (les corrigés et exercices de la matière seront vérifiés avec ce module).
 
 ## Aide

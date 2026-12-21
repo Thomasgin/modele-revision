@@ -1,0 +1,32 @@
+#!/usr/bin/env sh
+# lancer — lance un outil du plugin avec un vrai Python 3.11+, sous Linux comme sous Windows (Git Bash).
+#   sh "${CLAUDE_PLUGIN_ROOT}/tools/lancer" installer.py . --systeme windows
+#   sh "${CLAUDE_PLUGIN_ROOT}/tools/lancer" --python          (affiche seulement la commande Python retenue)
+# Ordre d'essai : $REVISION_PYTHON, python3, py -3 (lanceur Windows), python. Le faux « python » du
+# Microsoft Store (dossier WindowsApps) est écarté : il ouvre le Store au lieu de lancer Python.
+OUTILS="$(cd "$(dirname "$0")" && pwd)"
+
+essayer() {
+  chemin="$(command -v "$1" 2>/dev/null)" || return 1
+  case "$chemin" in *WindowsApps*) return 1 ;; esac
+  "$@" -c "import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)" >/dev/null 2>&1
+}
+
+PY=""
+if [ -n "$REVISION_PYTHON" ] && essayer "$REVISION_PYTHON"; then PY="$REVISION_PYTHON"
+elif essayer python3; then PY="python3"
+elif essayer py -3; then PY="py -3"
+elif essayer python; then PY="python"
+fi
+if [ -z "$PY" ]; then
+  echo "ERREUR: Python 3.11 ou plus récent introuvable (essayés : python3, py -3, python)." >&2
+  echo "  Linux : sudo apt install python3 python3-venv · Windows : winget install Python.Python.3.12" >&2
+  echo "  (sous Windows, désactiver les alias « python.exe » du Microsoft Store : Paramètres > Applications > Alias d'exécution)" >&2
+  exit 2
+fi
+if [ "$1" = "--python" ]; then echo "$PY"; exit 0; fi
+OUTIL="$1"; shift
+if [ ! -f "$OUTILS/$OUTIL" ]; then echo "ERREUR: outil inconnu : $OUTIL" >&2; exit 2; fi
+export PYTHONUTF8=1
+if [ "$PY" = "$REVISION_PYTHON" ]; then exec "$PY" "$OUTILS/$OUTIL" "$@"; fi
+exec $PY "$OUTILS/$OUTIL" "$@"

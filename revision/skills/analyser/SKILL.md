@@ -17,7 +17,7 @@ Paramètres : `$ARGUMENTS` (par défaut : toutes les sources de type `annale`, `
    - formats de `projet.json` (`examen.epreuves[].formats`) : s'ils diffèrent de ceux de l'analyse, propose la correction (et dis ce qu'elle change : banques de questions de cours, examen blanc…) ;
    - étiquettes à créer : propose-les ; si l'utilisateur accepte, ajoute-les à `domaine/etiquettes.txt`, puis relance le contrôle ;
    - `./suivi attente retirer analyste-examen` si l'étape y était ;
-   - `python3 "${CLAUDE_PLUGIN_ROOT}/tools/claude_md.py"`, puis note les décisions prises dans *Décisions de l'utilisateur* de `CLAUDE.md`.
+   - `sh "${CLAUDE_PLUGIN_ROOT}/tools/lancer" claude_md.py`, puis note les décisions prises dans *Décisions de l'utilisateur* de `CLAUDE.md`.
 7. **Suite** : `/revision:plan` (le planning se sert des priorités). Si un plan validé existe, propose de le refaire avec ces priorités.
 
 ## Aide

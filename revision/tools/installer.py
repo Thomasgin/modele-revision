@@ -44,12 +44,30 @@ REVISION_PROJET="$D" PYTHONUTF8=1 exec "$PY" "$PLUGIN/tools/{outil}" "$@"
 """
 
 CMD = """@echo off
-rem Script d'appel du plugin revision (Windows) : {nom} <commande> ...  Écrit par installer.py.
+rem Script d'appel du plugin revision (Windows : PowerShell ou invite de commandes) : .\\{nom} <commande> ...
+rem Ecrit par installer.py. Fichier en UTF-8 : la console passe en UTF-8 (chcp 65001) AVANT de lire les chemins,
+rem qui peuvent contenir des accents, puis revient a sa page de codes d'origine.
 setlocal
+for /f "tokens=2 delims=:." %%c in ('chcp') do set "CP=%%c"
+chcp 65001 >nul
 set "D=%~dp0"
 set "REVISION_PROJET=%D:~0,-1%"
 set "PYTHONUTF8=1"
-"%D%venv\\Scripts\\python.exe" "{plugin}\\tools\\{outil}" %*
+set "PLUGIN={plugin}"
+if not exist "%PLUGIN%\\tools\\{outil}" (
+  echo ERREUR: plugin introuvable ^(%PLUGIN%^) - relancer /revision:bilan pour reecrire ce script 1>&2
+  if defined CP chcp %CP: =% >nul
+  exit /b 2
+)
+if not exist "%D%venv\\Scripts\\python.exe" (
+  echo ERREUR: venv absent ^(%D%venv^) - relancer l'installation : /revision:bilan 1>&2
+  if defined CP chcp %CP: =% >nul
+  exit /b 2
+)
+"%D%venv\\Scripts\\python.exe" "%PLUGIN%\\tools\\{outil}" %*
+set "CODE=%ERRORLEVEL%"
+if defined CP chcp %CP: =% >nul
+exit /b %CODE%
 """
 
 
@@ -68,9 +86,12 @@ def ecrire_scripts(root: Path) -> None:
 
 def creer_venv(root: Path, extra: list[str]) -> None:
     venv = root / "venv"
+    py = venv / ("Scripts/python.exe" if platform.system() == "Windows" else "bin/python")
     if not venv.exists():
         subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
-    py = venv / ("Scripts/python.exe" if platform.system() == "Windows" else "bin/python")
+    elif not py.exists():                                  # venv venu de l'autre système (projet copié) : refait
+        print("  venv d'un autre système : recréé pour celui-ci")
+        subprocess.run([sys.executable, "-m", "venv", "--clear", str(venv)], check=True)
     subprocess.run([str(py), "-m", "pip", "install", "-q", "--disable-pip-version-check", *DEPENDANCES, *extra], check=True)
 
 
@@ -152,6 +173,12 @@ def main():
         cfg["matiere"] = a.matiere or cfg.get("matiere", "")
         cfg["systeme"] = a.systeme
         jsave(f, cfg)
+    else:                                                  # projet copié d'un système à l'autre
+        cfg = jload(f, {})
+        if cfg.get("systeme") != a.systeme:
+            print(f"  système du projet : {cfg.get('systeme')} → {a.systeme}")
+            cfg["systeme"] = a.systeme
+            jsave(f, cfg)
     n = fusionner_permissions(root)
     if n:
         print(f"  {n} règle(s) de protection des originaux ajoutée(s) à .claude/settings.json")
